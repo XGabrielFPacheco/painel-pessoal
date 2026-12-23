@@ -15,7 +15,8 @@ const Nuvem = (() => {
   let pendentes = new Set(Store.get("nuvem-pendentes", []));
   let estado = ativa ? "desconectado" : "local";
 
-  const setEstado = (e, detalhe = "") => { estado = e; ouvintes.forEach(f => f(e, detalhe)); };
+  let ultimoErro = "";
+  const setEstado = (e, detalhe = "") => { estado = e; if (e === "erro") { ultimoErro = detalhe; console.warn("[Nuvem]", detalhe); } else if (e === "ok") ultimoErro = ""; ouvintes.forEach(f => f(e, detalhe)); };
   const guardarPendentes = () => Store.setLocal("nuvem-pendentes", [...pendentes]);
   const ultimaSync = () => Store.get("nuvem-sync", null);
 
@@ -121,7 +122,7 @@ const Nuvem = (() => {
 
   return {
     ativa, sb, mudou, entrar, sair, sessao, baixar, enviarAgora,
-    get usuario() { return usuario; }, get estado() { return estado; }, get pendentes() { return pendentes.size; },
+    get usuario() { return usuario; }, get estado() { return estado; }, get pendentes() { return pendentes.size; }, get erro() { return ultimoErro; },
     aoMudarEstado(f) { ouvintes.push(f); f(estado); },
     async apagarTudoNaNuvem() { const { error } = await sb.from(C.TABELA).delete().eq("user_id", usuario.id); if (error) throw error; },
   };

@@ -251,11 +251,11 @@ window.addEventListener("message", async e => {
   const d = e.data; if (!d || d.tipo !== "nuvem") return;
   const responder = r => e.source?.postMessage({ tipo: "nuvem-resposta", id: d.id, ...r }, "*");
   try {
-    if (d.acao === "info") return responder({ ativa: Nuvem.ativa, email: Nuvem.usuario?.email, estado: Nuvem.estado, pendentes: Nuvem.pendentes, ultima: Store.get("nuvem-sync", null) });
-    if (d.acao === "sincronizar") { await Nuvem.enviarAgora(); await Nuvem.baixar(); return responder({ ok: true }); }
+    if (d.acao === "info") return responder({ ativa: Nuvem.ativa, email: Nuvem.usuario?.email, estado: Nuvem.estado, pendentes: Nuvem.pendentes, erro: Nuvem.erro, ultima: Store.get("nuvem-sync", null) });
+    if (d.acao === "sincronizar") { await Nuvem.enviarAgora(); await Nuvem.baixar(); return responder(Nuvem.erro ? { erro: Nuvem.erro } : { ok: true }); }
     if (d.acao === "sair") { await Nuvem.sair(); localStorage.removeItem("hub:nuvem-sync"); return location.reload(); }
     if (d.acao === "recarregar") { await Nuvem.enviarAgora(); return location.reload(); }
-  } catch (err) { responder({ erro: err.message }); }
+  } catch (err) { responder({ erro: Nuvem.erro || err.message }); }
 });
 
 if (Nuvem.ativa) iniciarComNuvem(); else abrir();

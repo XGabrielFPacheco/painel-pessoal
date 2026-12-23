@@ -59,6 +59,7 @@ async function mostrar() {
   nuvemInfo.innerHTML = `
     <div class="linha"><span>Conta</span><b>${i.email || "—"}</b></div>
     <div class="linha"><span>Situação</span><b class="${c}">${t}</b></div>
+    ${i.estado === "erro" && i.erro ? `<div class="linha"><span>Motivo</span><span class="vermelho" style="text-align:right;max-width:70%">${String(i.erro).replace(/</g, "&lt;")}</span></div>` : ""}
     <div class="linha"><span>Pendentes de envio</span><span>${i.pendentes}</span></div>
     <div class="linha"><span>Última atualização da nuvem</span><span>${i.ultima ? new Date(i.ultima).toLocaleString("pt-BR") : "—"}</span></div>
     <p class="nota" style="margin-top:10px">Os dados ficam no Supabase, protegidos pelo seu login, e uma cópia fica neste aparelho para abrir rápido e funcionar sem internet.</p>`;
