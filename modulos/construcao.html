@@ -175,6 +175,7 @@
 <body>
 <div class="pagina">
   <div class="abas">
+    <a class="aba" href="invest-geral.html">📊 Visão geral</a>
     <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
     <a class="aba ativa" href="construcao.html">🏗️ Construção</a>
     <a class="aba" href="fazenda.html">🌾 Fazenda</a>
@@ -1569,6 +1570,18 @@ cSalvar.onclick = () => {
 };
 
 render();
+/* Resumo para a Visão geral dos investimentos */
+window.addEventListener("message", e => {
+  if (e.data?.tipo !== "resumo-invest") return;
+  const A = obras.map(o => ({ o, a: analisar(o) }));
+  const ativas = A.filter(x => ATIVA(x.o) && x.o.status !== "estudo"), vend = A.filter(x => x.a.vendaReal);
+  const investido = ativas.reduce((s, x) => s + x.a.aplicado, 0);
+  e.source.postMessage({ tipo: "resumo-invest-r", modulo: "obras", investido, valor: investido,
+    lucroReal: vend.reduce((s, x) => s + x.a.lucro, 0), lucroPrev: ativas.filter(x => x.a.lucro != null).reduce((s, x) => s + x.a.lucro, 0),
+    linhas: [[`${A.filter(x => x.o.status === "obra").length} obra(s) em andamento`, `${ativas.length} ativa(s)`],
+      ["Falta gastar nas obras", brl(ativas.reduce((s, x) => s + x.a.faltaObra, 0))], ["Contas a pagar", brl(ativas.reduce((s, x) => s + x.a.aPagar, 0))],
+      ["VGV previsto (ativas)", brl(ativas.reduce((s, x) => s + (x.a.venda || 0), 0))]] }, "*");
+});
 </script>
 </body>
 </html>

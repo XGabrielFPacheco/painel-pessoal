@@ -277,4 +277,5 @@ Marcadores usados nos lançamentos:
 
 ### Novos módulos
 - **Treino** (`modulos/treino.html`, chave `treino`): prescrição semanal, sessão do dia com checklist, registro de dor no joelho e cansaço, fases de retorno ao CrossFit e regras.
+- **Visão geral dos investimentos** (`modulos/invest-geral.html`): primeira aba de Investimentos; soma Leilão, Construção, Fazenda e Renda variável usando os cálculos de cada aba (carrega as abas escondidas e pede um resumo por postMessage).
 - **Projetos** (`modulos/projetos.html`, chave `projetos`): projetos próprios com tarefas, mais a Festa de Natal (`Natal/festa.html`) embutida.

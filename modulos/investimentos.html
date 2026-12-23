@@ -89,6 +89,7 @@
 <body>
 <div class="pagina">
   <div class="abas">
+    <a class="aba" href="invest-geral.html">📊 Visão geral</a>
     <a class="aba ativa" href="investimentos.html">🏠 Leilão de imóveis</a>
     <a class="aba" href="construcao.html">🏗️ Construção</a>
     <a class="aba" href="fazenda.html">🌾 Fazenda</a>
@@ -500,6 +501,19 @@ cSalvar.onclick = () => {
 };
 
 render();
+/* Resumo para a Visão geral dos investimentos */
+window.addEventListener("message", e => {
+  if (e.data?.tipo !== "resumo-invest") return;
+  const A = imoveis.map(im => ({ im, a: analisar(im) }));
+  const arr = A.filter(x => x.im.viabilidade === "arrematado"), vend = A.filter(x => x.im.viabilidade === "vendido");
+  const ativos = A.filter(x => ehAtivo(x.im)), prox = ativos.filter(x => x.a.prox).sort((a, b) => a.a.prox[0].localeCompare(b.a.prox[0]))[0];
+  const investido = arr.reduce((s, x) => s + x.a.custo, 0);
+  const valor = arr.reduce((s, x) => s + (x.im.mercado || x.a.custo), 0);
+  e.source.postMessage({ tipo: "resumo-invest-r", modulo: "leilao", investido, valor,
+    lucroReal: vend.reduce((s, x) => s + (x.a.lucroReal || 0), 0), lucroPrev: arr.reduce((s, x) => s + (x.a.lucroEst || 0), 0),
+    linhas: [[`${arr.length} imóvel(is) arrematado(s)`, ""], [`${vend.length} vendido(s)`, ""], [`${ativos.length} em análise`, ativos.filter(x => x.a.pct != null && x.a.pct <= cfg.meta).length + " viável(is)"],
+      ["Próximo leilão", prox ? `${dataBR(prox.a.prox[0])} · ${prox.im.nome || ""}` : "—"]] }, "*");
+});
 </script>
 </body>
 </html>

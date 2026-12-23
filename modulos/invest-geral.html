@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Investimentos · Visão geral</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; overflow-x: auto; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; white-space: nowrap; }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpis .card { padding: 14px; } .kpis .valor { font-size: 22px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: 1fr 1fr; } }
+  .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+  .aloc { display: flex; height: 18px; border-radius: 6px; overflow: hidden; background: var(--bg-2); }
+  .aloc div { height: 100%; }
+  .leg { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+  .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 16px; }
+  @media (max-width: 900px) { .grade { grid-template-columns: 1fr; } }
+  .cat { cursor: pointer; transition: border-color .15s; border-top: 3px solid var(--borda); }
+  .cat:hover { border-color: var(--primaria); }
+  .cat .topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .cat .nome { font-weight: 600; font-size: 16px; }
+  .cat .grande { font-size: 24px; font-weight: 700; margin: 6px 0 2px; }
+  .linha { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--borda); }
+  .linha:last-child { border-bottom: 0; }
+  .linha span:last-child { color: var(--texto-2); text-align: right; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; padding: 8px 6px; border-bottom: 1px solid var(--borda); }
+  td { padding: 9px 6px; border-bottom: 1px solid var(--borda); }
+  .num { text-align: right; white-space: nowrap; }
+  .tabela-wrap { overflow-x: auto; }
+  #fontes { display: none; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba ativa" href="invest-geral.html">📊 Visão geral</a>
+    <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
+    <a class="aba" href="construcao.html">🏗️ Construção</a>
+    <a class="aba" href="fazenda.html">🌾 Fazenda</a>
+    <a class="aba" href="renda-variavel.html">📈 Renda variável</a>
+  </div>
+  <div class="titulo">📊 Visão geral dos investimentos</div>
+  <div class="subtitulo">Todos os investimentos somados. Os números vêm de cada aba, com os mesmos cálculos.</div>
+  <div class="kpis" id="kpis"><div class="card"><h3>Carregando…</h3></div></div>
+  <div class="card"><h2>Onde está o patrimônio</h2><div class="aloc" id="aloc"></div><div class="leg" id="leg"></div></div>
+  <div class="grade" id="grade"></div>
+  <div class="card" style="margin-top:16px"><h2>Comparativo</h2><div class="tabela-wrap" id="tabela"></div>
+    <div class="sub" style="margin-top:8px">Leilão: custo e valor de mercado dos imóveis arrematados (ainda não vendidos). Construção: capital aplicado nas obras ativas. Fazenda: terra, benfeitorias, máquinas e rebanho avaliados. Renda variável: custo e saldo das posições.</div></div>
+</div>
+<div id="fontes"></div>
+
+<script>
+const MODS = {
+  leilao:  { nome: "Leilão de imóveis", icone: "🏠", arquivo: "investimentos.html",  cor: "#f5b14c" },
+  obras:   { nome: "Construção",        icone: "🏗️", arquivo: "construcao.html",     cor: "#5b8cff" },
+  fazenda: { nome: "Fazenda",           icone: "🌾", arquivo: "fazenda.html",        cor: "#3ecf8e" },
+  rv:      { nome: "Renda variável",    icone: "📈", arquivo: "renda-variavel.html", cor: "#b07cff" },
+};
+const brl = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const cls = v => v > 0 ? "verde" : v < 0 ? "vermelho" : "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const res = {};
+
+/* Carrega cada aba escondida e pede o resumo (funciona também abrindo o arquivo direto, sem servidor) */
+const quadros = {};
+Object.entries(MODS).forEach(([id, m]) => {
+  const f = document.createElement("iframe");
+  f.src = m.arquivo + "?resumo=1"; f.tabIndex = -1;
+  f.onload = () => f.contentWindow.postMessage({ tipo: "resumo-invest" }, "*");
+  quadros[id] = f; fontes.appendChild(f);
+});
+window.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.tipo === "resumo-invest-r") { res[d.modulo] = d; render(); }
+  // gravações feitas pelas abas escondidas (ex.: cotações) seguem para o painel, que envia à nuvem
+  if (d.tipo === "store-mudou" && parent !== window) parent.postMessage(d, "*");
+});
+// renda variável pode atualizar cotações depois de carregar: pede de novo
+setTimeout(() => quadros.rv.contentWindow?.postMessage({ tipo: "resumo-invest" }, "*"), 8000);
+setTimeout(() => { if (Object.keys(res).length < 4) render(true); }, 6000);
+
+function render(timeout) {
+  const ids = Object.keys(MODS), ok = ids.filter(id => res[id]);
+  const soma = k => ok.reduce((s, id) => s + (res[id][k] || 0), 0);
+  const patrimonio = soma("valor"), investido = soma("investido"), lucroReal = soma("lucroReal"), lucroPrev = soma("lucroPrev");
+  kpis.innerHTML = `
+    <div class="card"><h3>Patrimônio investido</h3><div class="valor">${brl(patrimonio)}</div><div class="nota">valor atual somado${ok.length < 4 ? ` · ${ok.length}/4 abas` : ""}</div></div>
+    <div class="card"><h3>Capital aplicado</h3><div class="valor">${brl(investido)}</div><div class="nota">custo (leilão, obras e renda variável)</div></div>
+    <div class="card"><h3>Lucro realizado</h3><div class="valor ${cls(lucroReal)}">${brl(lucroReal)}</div><div class="nota">vendas concluídas</div></div>
+    <div class="card"><h3>Resultado previsto</h3><div class="valor ${cls(lucroPrev)}">${brl(lucroPrev)}</div><div class="nota">em aberto: obras, imóveis e carteira</div></div>`;
+  const positivos = ok.filter(id => res[id].valor > 0);
+  aloc.innerHTML = positivos.map(id => `<div title="${MODS[id].nome}: ${brl(res[id].valor)}" style="width:${res[id].valor / patrimonio * 100}%;background:${MODS[id].cor}"></div>`).join("");
+  leg.innerHTML = patrimonio ? positivos.map(id => `<span><i style="background:${MODS[id].cor}"></i>${MODS[id].nome} <b>${(res[id].valor / patrimonio * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</b></span>`).join("")
+    : `<span class="sub">Nenhum valor cadastrado ainda.</span>`;
+  grade.innerHTML = ids.map(id => {
+    const m = MODS[id], r = res[id];
+    return `<div class="card cat" data-arq="${m.arquivo}" style="border-top-color:${m.cor}">
+      <div class="topo"><span class="nome">${m.icone} ${m.nome}</span><span class="sub">abrir →</span></div>
+      ${r ? `<div class="grande">${brl(r.valor)}</div><div class="sub" style="margin-bottom:8px">${r.investido != null ? `aplicado ${brl(r.investido)}` : "valor do patrimônio da fazenda"}</div>
+        ${r.linhas.map(([a, b]) => `<div class="linha"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}`
+        : `<div class="sub" style="margin-top:8px">${timeout ? "Não foi possível ler esta aba." : "Carregando…"}</div>`}
+    </div>`;
+  }).join("");
+  grade.querySelectorAll("[data-arq]").forEach(c => c.onclick = () => location.href = c.dataset.arq);
+  tabela.innerHTML = `<table><thead><tr><th>Investimento</th><th class="num">Aplicado</th><th class="num">Valor atual</th><th class="num">Lucro realizado</th><th class="num">Resultado previsto</th><th class="num">% do total</th></tr></thead><tbody>
+    ${ok.map(id => { const r = res[id]; return `<tr><td>${MODS[id].icone} ${MODS[id].nome}</td><td class="num">${brl(r.investido)}</td><td class="num">${brl(r.valor)}</td>
+      <td class="num ${cls(r.lucroReal)}">${brl(r.lucroReal)}</td><td class="num ${cls(r.lucroPrev ?? r.res12)}">${r.lucroPrev != null ? brl(r.lucroPrev) : r.res12 != null ? brl(r.res12) + " <span class='sub'>(12 m)</span>" : "—"}</td>
+      <td class="num">${patrimonio ? (r.valor / patrimonio * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"}</td></tr>`; }).join("")}
+    <tr><td><b>Total</b></td><td class="num"><b>${brl(investido)}</b></td><td class="num"><b>${brl(patrimonio)}</b></td><td class="num ${cls(lucroReal)}"><b>${brl(lucroReal)}</b></td><td class="num ${cls(lucroPrev)}"><b>${brl(lucroPrev)}</b></td><td class="num">100%</td></tr>
+  </tbody></table>`;
+}
+render();
+</script>
+</body>
+</html>

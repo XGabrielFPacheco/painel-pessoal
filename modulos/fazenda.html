@@ -76,6 +76,7 @@
 <body>
 <div class="pagina">
   <div class="abas">
+    <a class="aba" href="invest-geral.html">📊 Visão geral</a>
     <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
     <a class="aba" href="construcao.html">🏗️ Construção</a>
     <a class="aba ativa" href="fazenda.html">🌾 Fazenda</a>
@@ -694,6 +695,17 @@ function calendarioSugerido() {
 }
 
 render();
+/* Resumo para a Visão geral dos investimentos (soma todas as fazendas) */
+window.addEventListener("message", e => {
+  if (e.data?.tipo !== "resumo-invest") return;
+  const atual = db.atual, ini12 = somaDias(hoje(), -365);
+  let valor = 0, reb = 0, cab = 0, res12 = 0;
+  db.fazendas.forEach(f => { db.atual = f.id; const p = patrimonio(), r = resumoRebanho(); valor += p.total; reb += p.reb; cab += r.cab; res12 += resumoFin(ini12).res; });
+  db.atual = atual;
+  const aportes = db.lanc.filter(l => l.pago && l.tipo === "desp").reduce((s, l) => s + l.valor, 0) - db.lanc.filter(l => l.pago && l.tipo === "rec").reduce((s, l) => s + l.valor, 0);
+  e.source.postMessage({ tipo: "resumo-invest-r", modulo: "fazenda", investido: null, valor, lucroReal: null, lucroPrev: null, res12,
+    linhas: [[`${db.fazendas.length} fazenda(s)`, `${num(cab, 0)} cabeça(s)`], ["Valor do rebanho", brl(reb)], ["Resultado dos últimos 12 meses", brl(res12)], ["Saldo líquido de caixa aplicado", brl(aportes)]] }, "*");
+});
 </script>
 </body>
 </html>

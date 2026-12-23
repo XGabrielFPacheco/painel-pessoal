@@ -50,6 +50,7 @@
 <body>
 <div class="pagina">
   <div class="abas">
+    <a class="aba" href="invest-geral.html">📊 Visão geral</a>
     <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
     <a class="aba" href="construcao.html">🏗️ Construção</a>
     <a class="aba" href="fazenda.html">🌾 Fazenda</a>
@@ -385,6 +386,18 @@ mSalvar.onclick = () => {
 
 render(); statusCot();
 if (cfgCot.auto && cfgCot.ultima && Date.now() - new Date(cfgCot.ultima) > 15 * 60e3) atualizarCotacoes();
+/* Resumo para a Visão geral dos investimentos */
+window.addEventListener("message", e => {
+  if (e.data?.tipo !== "resumo-invest") return;
+  const { lista, realizado } = calcular();
+  const valor = lista.reduce((s, p) => s + p.saldo, 0), investido = lista.reduce((s, p) => s + p.custo, 0);
+  const i12 = new Date(); i12.setFullYear(i12.getFullYear() - 1); const d12 = i12.toISOString().slice(0, 10);
+  const prov = db.proventos.filter(p => p.data >= d12).reduce((s, p) => s + p.valor, 0);
+  e.source.postMessage({ tipo: "resumo-invest-r", modulo: "rv", investido, valor, lucroReal: realizado, lucroPrev: valor - investido,
+    linhas: [[`${lista.length} ativo(s) em carteira`, lista.filter(p => p.cot == null).length ? lista.filter(p => p.cot == null).length + " sem cotação" : ""],
+      ["Resultado não realizado", brl0(valor - investido)], ["Proventos 12 meses", brl0(prov)],
+      ["Cotações de", cfgCot.ultima ? new Date(cfgCot.ultima).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"]] }, "*");
+});
 </script>
 </body>
 </html>
