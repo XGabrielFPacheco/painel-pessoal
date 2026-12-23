@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Configurações</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .grade-cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+  .linha { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; border-bottom: 1px solid var(--borda); }
+  .linha:last-of-type { border-bottom: 0; }
+  .botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="titulo">⚙️ Configurações</div>
+  <div class="subtitulo">Nuvem, backup e dados do painel.</div>
+  <div class="grade-cfg">
+    <div class="card">
+      <h3>☁️ Nuvem</h3>
+      <div id="nuvemInfo" class="nota">Carregando…</div>
+      <div class="botoes" id="nuvemBotoes"></div>
+    </div>
+    <div class="card">
+      <h3>💾 Backup</h3>
+      <p class="nota" style="margin-bottom:14px">Uma cópia de segurança em arquivo, além da nuvem. Importar um backup substitui os dados atuais e sobe para a nuvem.</p>
+      <div class="botoes">
+        <button class="btn" id="exp">⬇ Exportar dados</button>
+        <button class="btn secundario" id="imp">⬆ Importar backup</button>
+      </div>
+      <input type="file" id="arq" accept=".json" hidden>
+    </div>
+  </div>
+</div>
+<script>
+/* Conversa com o Hub (que cuida da nuvem) */
+let seq = 0; const espera = {};
+function pedir(acao) {
+  return new Promise(res => {
+    const id = ++seq; espera[id] = res;
+    if (parent === window) return res({ ativa: false });
+    parent.postMessage({ tipo: "nuvem", acao, id }, "*");
+    setTimeout(() => { if (espera[id]) { delete espera[id]; res({ ativa: false }); } }, 15000);
+  });
+}
+window.addEventListener("message", e => { if (e.data?.tipo === "nuvem-resposta" && espera[e.data.id]) { espera[e.data.id](e.data); delete espera[e.data.id]; } });
+
+const EST = { ok: ["verde", "Sincronizado"], sincronizando: ["amarelo", "Sincronizando…"], pendente: ["amarelo", "Alterações aguardando envio"], offline: ["vermelho", "Sem internet: as alterações sobem quando a conexão voltar"], erro: ["vermelho", "Erro ao sincronizar"], desconectado: ["", "Desconectado"], local: ["", "Só neste aparelho"] };
+async function mostrar() {
+  const i = await pedir("info");
+  if (!i.ativa) {
+    nuvemInfo.innerHTML = "A nuvem não está ativa. Os dados ficam só neste navegador. Abra o painel pelo endereço online para sincronizar entre aparelhos.";
+    nuvemBotoes.innerHTML = ""; return;
+  }
+  const [c, t] = EST[i.estado] || ["", i.estado];
+  nuvemInfo.innerHTML = `
+    <div class="linha"><span>Conta</span><b>${i.email || "—"}</b></div>
+    <div class="linha"><span>Situação</span><b class="${c}">${t}</b></div>
+    <div class="linha"><span>Pendentes de envio</span><span>${i.pendentes}</span></div>
+    <div class="linha"><span>Última atualização da nuvem</span><span>${i.ultima ? new Date(i.ultima).toLocaleString("pt-BR") : "—"}</span></div>
+    <p class="nota" style="margin-top:10px">Os dados ficam no Supabase, protegidos pelo seu login, e uma cópia fica neste aparelho para abrir rápido e funcionar sem internet.</p>`;
+  nuvemBotoes.innerHTML = `<button class="btn" id="bSync">🔄 Sincronizar agora</button><button class="btn secundario" id="bSair">Sair desta conta</button>`;
+  bSync.onclick = async () => { bSync.disabled = true; bSync.textContent = "Sincronizando…"; const r = await pedir("sincronizar"); if (r.erro) alert("Erro: " + r.erro); mostrar(); };
+  bSair.onclick = async () => {
+    if (!confirm("Sair desta conta neste aparelho? Os dados continuam salvos na nuvem.")) return;
+    pedir("sair");
+  };
+}
+mostrar();
+
+exp.onclick = () => {
+  const blob = new Blob([JSON.stringify(Store.exportar(), null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "backup-painel-" + new Date().toISOString().slice(0,10) + ".json";
+  a.click();
+};
+imp.onclick = () => arq.click();
+arq.onchange = async () => {
+  try { Store.importar(JSON.parse(await arq.files[0].text())); alert("Backup importado! Ele sobe para a nuvem em instantes."); setTimeout(mostrar, 2500); }
+  catch (e) { alert("Erro: " + e.message); }
+};
+</script>
+</body>
+</html>

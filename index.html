@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Pessoal</title>
+<link rel="stylesheet" href="shared/style.css">
+<meta name="theme-color" content="#0f1218">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone.svg">
+<script src="shared/config.js"></script>
+<script src="shared/storage.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="shared/nuvem.js"></script>
+<style>
+  body { display: flex; overflow: hidden; }
+
+  /* ---- Menu lateral ---- */
+  .lateral {
+    width: 230px; flex-shrink: 0;
+    background: var(--bg-2); border-right: 1px solid var(--borda);
+    display: flex; flex-direction: column;
+    transition: width .2s;
+  }
+  .marca { padding: 20px 18px; font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .marca .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--primaria); display: grid; place-items: center; color: #fff; flex-shrink: 0; }
+  nav { flex: 1; padding: 8px; overflow-y: auto; }
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 8px; margin-bottom: 2px;
+    color: var(--texto-2); cursor: pointer; white-space: nowrap; user-select: none;
+  }
+  .item:hover { background: var(--card); color: var(--texto); }
+  .item.ativo { background: var(--primaria); color: #fff; }
+  .item .ic { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+  .rodape { padding: 8px; border-top: 1px solid var(--borda); }
+
+  .lateral.recolhido { width: 62px; }
+  .lateral.recolhido .rotulo { display: none; }
+
+  /* ---- Área principal ---- */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topo {
+    height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 12px;
+    padding: 0 20px; border-bottom: 1px solid var(--borda); background: var(--bg-2);
+  }
+  .topo h1 { font-size: 16px; font-weight: 600; flex: 1; }
+  .icone-btn { background: none; border: 1px solid var(--borda); color: var(--texto); border-radius: 8px; width: 36px; height: 36px; cursor: pointer; font-size: 16px; }
+  .icone-btn:hover { background: var(--card); }
+  iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+
+  /* ---- Celular ---- */
+  @media (max-width: 760px) {
+    .lateral { position: fixed; z-index: 10; height: 100%; transform: translateX(-100%); transition: transform .2s; }
+    .lateral.aberto { transform: none; box-shadow: var(--sombra); }
+    .lateral.recolhido { width: 230px; }
+    .lateral.recolhido .rotulo { display: inline; }
+    .topo { padding: 0 12px; }
+    .nuvem-txt { display: none; }
+  }
+
+  /* ---- Nuvem: status e login ---- */
+  .nuvem { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-2); padding: 5px 10px; border: 1px solid var(--borda); border-radius: 99px; cursor: pointer; white-space: nowrap; background: none; font-family: inherit; }
+  .nuvem:hover { background: var(--card); }
+  .nuvem .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--texto-2); flex-shrink: 0; }
+  .nuvem.ok .ponto { background: var(--sucesso); }
+  .nuvem.sincronizando .ponto, .nuvem.pendente .ponto { background: var(--alerta); animation: pisca 1s infinite; }
+  .nuvem.erro .ponto, .nuvem.offline .ponto { background: var(--perigo); }
+  @keyframes pisca { 50% { opacity: .3; } }
+  .cortina { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .cortina.aberta { display: flex; }
+  .caixa-login { width: min(380px, 100%); background: var(--card); border: 1px solid var(--borda); border-radius: var(--raio); padding: 26px; box-shadow: var(--sombra); }
+  .caixa-login h2 { font-size: 20px; margin-bottom: 4px; display: flex; gap: 10px; align-items: center; }
+  .caixa-login label { display: block; font-size: 12px; color: var(--texto-2); margin-top: 12px; }
+  .caixa-login input { width: 100%; margin-top: 4px; background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; font: inherit; }
+  .caixa-login .btn { width: 100%; margin-top: 18px; padding: 11px; }
+  .erro-login { color: var(--perigo); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .carregando { text-align: center; color: var(--texto-2); }
+  .carregando .roda { width: 36px; height: 36px; border: 3px solid var(--borda); border-top-color: var(--primaria); border-radius: 50%; margin: 0 auto 12px; animation: gira 0.8s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .aviso-topo { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card); border: 1px solid var(--borda); box-shadow: var(--sombra); padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 40; display: none; }
+</style>
+</head>
+<body>
+
+<aside class="lateral" id="lateral">
+  <div class="marca"><div class="logo">G</div><span class="rotulo">Painel Pessoal</span></div>
+  <nav id="menu"></nav>
+  <div class="rodape" id="rodape"></div>
+</aside>
+
+<main>
+  <header class="topo">
+    <button class="icone-btn" id="btnMenu" title="Menu">☰</button>
+    <h1 id="tituloAba">Início</h1>
+    <button class="nuvem" id="nuvemStatus" title="Sincronização com a nuvem" hidden><span class="ponto"></span><span class="nuvem-txt" id="nuvemTxt"></span></button>
+    <button class="icone-btn" id="btnTema" title="Alternar tema">🌙</button>
+  </header>
+  <iframe id="quadro" title="Módulo"></iframe>
+</main>
+
+<!-- Login / carregamento -->
+<div class="cortina" id="cortina">
+  <div class="carregando" id="telaCarregando"><div class="roda"></div><div id="carregandoTxt">Carregando seus dados…</div></div>
+  <form class="caixa-login" id="telaLogin" hidden>
+    <h2><span class="logo" style="width:32px;height:32px;border-radius:8px;background:var(--primaria);display:grid;place-items:center;color:#fff;font-size:16px">G</span> Painel Pessoal</h2>
+    <div class="sub" style="font-size:13px;color:var(--texto-2)">Entre para ver seus dados em qualquer aparelho.</div>
+    <label>E-mail<input type="email" id="lgEmail" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
+    <div class="erro-login" id="lgErro"></div>
+    <button class="btn" type="submit" id="lgBtn">Entrar</button>
+    <div style="font-size:12px;color:var(--texto-2);margin-top:14px;line-height:1.5">É o mesmo login da Festa de Natal. Os dados deste aparelho sobem para a nuvem no primeiro acesso.</div>
+  </form>
+</div>
+<div class="aviso-topo" id="avisoTopo"></div>
+
+<script>
+/* =========================================================
+   REGISTRO DE MÓDULOS
+   Para adicionar uma nova aba, acrescente uma linha aqui.
+   ========================================================= */
+const MODULOS = [
+  { id: "inicio",   nome: "Início",    icone: "🏠", arquivo: "modulos/inicio.html" },
+  { id: "financas", nome: "Finanças",  icone: "💰", arquivo: "modulos/financas.html" },
+  { id: "investimentos", nome: "Investimentos", icone: "📈", arquivo: "modulos/investimentos.html" },
+  { id: "carreira", nome: "Carreira", icone: "🎯", arquivo: "modulos/carreira.html" },
+  { id: "treino",   nome: "Treino",    icone: "🏋️", arquivo: "modulos/treino.html" },
+  { id: "agenda",   nome: "Agenda",    icone: "📅", arquivo: "modulos/agenda.html" },
+  { id: "projetos", nome: "Projetos",  icone: "🧩", arquivo: "modulos/projetos.html" },
+];
+const RODAPE = [
+  { id: "config",   nome: "Configurações", icone: "⚙️", arquivo: "modulos/config.html" },
+];
+
+const todos = [...MODULOS, ...RODAPE];
+const quadro = document.getElementById("quadro");
+const lateral = document.getElementById("lateral");
+
+function criarItem(m) {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.dataset.id = m.id;
+  el.title = m.nome;
+  el.innerHTML = `<span class="ic">${m.icone}</span><span class="rotulo">${m.nome}</span>`;
+  el.onclick = () => { location.hash = m.id; lateral.classList.remove("aberto"); };
+  return el;
+}
+MODULOS.forEach(m => menu.appendChild(criarItem(m)));
+RODAPE.forEach(m => rodape.appendChild(criarItem(m)));
+
+function abrir() {
+  const id = location.hash.slice(1) || "inicio";
+  const m = todos.find(x => x.id === id) || todos[0];
+  document.querySelectorAll(".item").forEach(i => i.classList.toggle("ativo", i.dataset.id === m.id));
+  tituloAba.textContent = m.nome;
+  document.title = `${m.nome} · Painel Pessoal`;
+  const alvo = destinoEspecial || m.arquivo; destinoEspecial = null;
+  if (quadro.getAttribute("src") !== alvo) quadro.src = alvo;
+}
+window.addEventListener("hashchange", abrir);
+
+/* Tema claro/escuro */
+function aplicarTema(t) {
+  document.documentElement.setAttribute("data-tema", t);
+  btnTema.textContent = t === "escuro" ? "🌙" : "☀️";
+  Store.set("tema", t);
+  quadro.contentWindow && quadro.contentWindow.postMessage({ tipo: "tema", valor: t }, "*");
+}
+btnTema.onclick = () => aplicarTema(Store.get("tema", "escuro") === "escuro" ? "claro" : "escuro");
+quadro.addEventListener("load", () => quadro.contentWindow.postMessage({ tipo: "tema", valor: Store.get("tema", "escuro") }, "*"));
+
+/* Menu: recolher no PC, abrir/fechar no celular */
+btnMenu.onclick = () => {
+  if (innerWidth <= 760) lateral.classList.toggle("aberto");
+  else { lateral.classList.toggle("recolhido"); Store.set("menuRecolhido", lateral.classList.contains("recolhido")); }
+};
+if (Store.get("menuRecolhido", false)) lateral.classList.add("recolhido");
+
+/* Módulos podem pedir navegação: parent.postMessage({tipo:"navegar", id:"financas"}, "*") */
+/* Opcional: { ..., arquivo: "modulos/objetivos-financeiros.html" } abre uma página interna do módulo */
+let destinoEspecial = null;
+window.addEventListener("message", e => {
+  if (!e.data || e.data.tipo !== "navegar") return;
+  destinoEspecial = e.data.arquivo || null;
+  if (location.hash.slice(1) === e.data.id) abrir(); else location.hash = e.data.id;
+});
+
+aplicarTema(Store.get("tema", "escuro"));
+
+/* =========================================================
+   NUVEM: login, carga inicial e sincronização
+   ========================================================= */
+const TXT_ESTADO = { ok: "Sincronizado", sincronizando: "Sincronizando…", pendente: "Salvando…", offline: "Sem internet", erro: "Erro na nuvem", desconectado: "Desconectado", local: "Só neste aparelho" };
+function aviso(msg, ms = 3500) { avisoTopo.textContent = msg; avisoTopo.style.display = "block"; clearTimeout(aviso.t); aviso.t = setTimeout(() => avisoTopo.style.display = "none", ms); }
+function mostrarCortina(tela, txt) {
+  cortina.classList.add("aberta");
+  telaCarregando.hidden = tela !== "carregando"; telaLogin.hidden = tela !== "login";
+  if (txt) carregandoTxt.textContent = txt;
+  if (tela === "login") setTimeout(() => (lgEmail.value ? lgSenha : lgEmail).focus(), 50);
+}
+const fecharCortina = () => cortina.classList.remove("aberta");
+
+async function iniciarComNuvem() {
+  mostrarCortina("carregando", "Conectando…");
+  try {
+    const u = await Nuvem.sessao();
+    if (!u) return mostrarCortina("login");
+    mostrarCortina("carregando", "Carregando seus dados…");
+    await Nuvem.baixar();
+  } catch (e) {
+    aviso("⚠ Não foi possível sincronizar agora. Usando os dados deste aparelho.", 6000);
+  }
+  fecharCortina(); abrir();
+}
+telaLogin.onsubmit = async ev => {
+  ev.preventDefault(); lgErro.textContent = ""; lgBtn.disabled = true; lgBtn.textContent = "Entrando…";
+  try {
+    await Nuvem.entrar(lgEmail.value.trim(), lgSenha.value);
+    mostrarCortina("carregando", "Carregando seus dados…");
+    try { await Nuvem.baixar(); } catch (e) { aviso("⚠ " + (Nuvem.estado === "erro" ? "Erro ao sincronizar. Veja em Configurações." : "Sem conexão."), 6000); }
+    lgSenha.value = ""; fecharCortina(); abrir();
+  } catch (e) { lgErro.textContent = e.message; }
+  finally { lgBtn.disabled = false; lgBtn.textContent = "Entrar"; }
+};
+
+/* Status no topo */
+Nuvem.aoMudarEstado((e, detalhe) => {
+  nuvemStatus.hidden = !Nuvem.ativa;
+  nuvemStatus.className = "nuvem " + e;
+  nuvemTxt.textContent = TXT_ESTADO[e] || e;
+  nuvemStatus.title = (Nuvem.usuario ? `Conectado como ${Nuvem.usuario.email}\n` : "") + (TXT_ESTADO[e] || e) + (detalhe ? `\n${detalhe}` : "");
+  if (e === "erro" && detalhe) aviso("⚠ " + detalhe, 6000);
+});
+nuvemStatus.onclick = () => { location.hash = "config"; };
+
+/* Quando a aba volta a ficar visível, baixa o que mudou em outro aparelho */
+async function atualizarDeOutroAparelho() {
+  if (!Nuvem.usuario || document.hidden) return;
+  try {
+    const { mudou } = await Nuvem.baixar();
+    if (mudou.length) { aviso("🔄 Dados atualizados de outro aparelho"); quadro.contentWindow?.location.reload(); }
+  } catch {}
+}
+document.addEventListener("visibilitychange", atualizarDeOutroAparelho);
+setInterval(atualizarDeOutroAparelho, 5 * 60 * 1000);
+window.addEventListener("pagehide", () => Nuvem.enviarAgora());
+
+/* Outras páginas (Configurações) pedem ações da nuvem por mensagem */
+window.addEventListener("message", async e => {
+  const d = e.data; if (!d || d.tipo !== "nuvem") return;
+  const responder = r => e.source?.postMessage({ tipo: "nuvem-resposta", id: d.id, ...r }, "*");
+  try {
+    if (d.acao === "info") return responder({ ativa: Nuvem.ativa, email: Nuvem.usuario?.email, estado: Nuvem.estado, pendentes: Nuvem.pendentes, ultima: Store.get("nuvem-sync", null) });
+    if (d.acao === "sincronizar") { await Nuvem.enviarAgora(); await Nuvem.baixar(); return responder({ ok: true }); }
+    if (d.acao === "sair") { await Nuvem.sair(); localStorage.removeItem("hub:nuvem-sync"); return location.reload(); }
+    if (d.acao === "recarregar") { await Nuvem.enviarAgora(); return location.reload(); }
+  } catch (err) { responder({ erro: err.message }); }
+});
+
+if (Nuvem.ativa) iniciarComNuvem(); else abrir();
+</script>
+</body>
+</html>

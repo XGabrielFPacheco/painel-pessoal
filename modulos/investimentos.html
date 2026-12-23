@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Investimentos · Leilão de imóveis</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  .aba.breve { opacity: .45; cursor: default; }
+
+  .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); }
+
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .kpis .card { padding: 14px; }
+  .kpis .valor { font-size: 22px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+
+  .duas { display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 1100px) { .duas { grid-template-columns: 1fr; } }
+  .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+  /* Filtros */
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .chip small { opacity: .75; margin-left: 3px; }
+  input, select, textarea { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  textarea { resize: vertical; min-height: 70px; }
+  .busca { max-width: 240px; margin-left: auto; }
+
+  /* Tabela */
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 8px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { color: var(--texto); }
+  td { padding: 10px 6px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--bg); }
+  .num { text-align: right; white-space: nowrap; }
+  .nome { font-weight: 600; }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 99px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+  .b-analise { color: var(--primaria); } .b-sim { color: var(--sucesso); } .b-nao { color: var(--texto-2); }
+  .b-disponivel { color: var(--alerta); } .b-arrematado { color: #b07cff; } .b-vendido { color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 15%, transparent); }
+  .pct { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .pct .mini { width: 54px; height: 6px; background: var(--borda); border-radius: 3px; overflow: hidden; }
+  .pct .mini div { height: 100%; border-radius: 3px; }
+  .checks span { font-size: 13px; margin-right: 2px; cursor: help; }
+
+  /* Próximos leilões */
+  .prox { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borda); cursor: pointer; }
+  .prox:last-child { border-bottom: 0; }
+  .prox .data { width: 52px; flex-shrink: 0; text-align: center; background: var(--bg); border-radius: 10px; padding: 6px 0; }
+  .prox .data b { display: block; font-size: 18px; line-height: 1.1; }
+  .prox .data span { font-size: 11px; color: var(--texto-2); text-transform: uppercase; }
+  .prox .falta { font-size: 12px; font-weight: 600; }
+
+  /* Ficha do imóvel */
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 0; width: min(1000px, 96vw); max-height: 92vh; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .ficha { display: grid; grid-template-columns: 1fr 320px; max-height: 92vh; }
+  @media (max-width: 860px) { .ficha { grid-template-columns: 1fr; } }
+  .ficha-form { padding: 22px; overflow-y: auto; max-height: 92vh; }
+  .ficha-calc { padding: 22px; background: var(--bg-2); border-left: 1px solid var(--borda); overflow-y: auto; max-height: 92vh; }
+  .secao { margin-bottom: 18px; }
+  .secao h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--primaria); margin-bottom: 8px; }
+  .campos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .campos.c2 { grid-template-columns: repeat(2, 1fr); }
+  .campos.c4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 600px) { .campos, .campos.c4 { grid-template-columns: 1fr 1fr; } }
+  .campos label { font-size: 12px; color: var(--texto-2); display: block; }
+  .campos label input, .campos label select { margin-top: 3px; }
+  .full { grid-column: 1 / -1; }
+  .estimado { font-size: 11px; color: var(--alerta); }
+  .calc-linha { display: flex; justify-content: space-between; font-size: 14px; padding: 5px 0; }
+  .calc-linha.total { border-top: 1px solid var(--borda); margin-top: 6px; padding-top: 10px; font-weight: 600; }
+  .grande { font-size: 30px; font-weight: 700; margin: 4px 0; }
+  .barra-meta { height: 10px; background: var(--borda); border-radius: 4px; position: relative; margin: 10px 0 4px; }
+  .barra-meta .fill { height: 100%; border-radius: 4px; }
+  .barra-meta .marca { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--texto); }
+  .destaque { background: var(--card); border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin-top: 14px; }
+  .rodape-ficha { display: flex; gap: 8px; justify-content: space-between; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba ativa" href="investimentos.html">🏠 Leilão de imóveis</a>
+    <a class="aba" href="construcao.html">🏗️ Construção</a>
+    <a class="aba" href="fazenda.html">🌾 Fazenda</a>
+    <a class="aba" href="renda-variavel.html">📈 Renda variável</a>
+  </div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">🏠 Leilão de imóveis</div>
+      <div class="subtitulo" style="margin:0">Análise de viabilidade, agenda de leilões e resultado das arrematações</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn secundario" id="btnConfig">⚙ Parâmetros</button>
+      <button class="btn" id="btnNovo">+ Novo imóvel</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card"><h3>Em análise</h3><div class="valor" id="kAnalise">—</div><div class="nota" id="kAnaliseN"></div></div>
+    <div class="card"><h3>Viáveis (≤ meta)</h3><div class="valor verde" id="kViaveis">—</div><div class="nota" id="kViaveisN"></div></div>
+    <div class="card"><h3>Próximo leilão</h3><div class="valor" id="kProx" style="font-size:18px">—</div><div class="nota" id="kProxN"></div></div>
+    <div class="card"><h3>Vendidos</h3><div class="valor" id="kVend">—</div><div class="nota" id="kVendN"></div></div>
+    <div class="card"><h3>Lucro realizado</h3><div class="valor verde" id="kLucro">—</div><div class="nota" id="kLucroN"></div></div>
+  </div>
+
+  <div class="duas">
+    <div class="card">
+      <h2>Imóveis</h2>
+      <div class="barra" id="filtros"></div>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr>
+            <th data-s="nome">Imóvel</th>
+            <th data-s="viabilidade">Status</th>
+            <th data-s="data">Leilão</th>
+            <th data-s="lance" class="num">Lance base</th>
+            <th data-s="mercado" class="num">Mercado</th>
+            <th data-s="custo" class="num">Custo total</th>
+            <th data-s="pct" class="num">% mercado</th>
+            <th title="Débitos condominiais · tributários · processo judicial">Débitos</th>
+          </tr></thead>
+          <tbody id="lista"></tbody>
+        </table>
+      </div>
+      <div class="vazio" id="vazio" style="display:none;padding:28px">Nenhum imóvel neste filtro.</div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>📅 Próximos leilões</h2>
+        <div id="proximos_"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Como ler a análise</h2>
+        <div class="nota" style="font-size:13px;line-height:1.6">
+          <b>Custo total</b> = lance + débitos + despesas do leilão + desocupação + reforma.<br>
+          <b>% mercado</b> = custo total ÷ valor de mercado.<br>
+          <span class="verde">● até a meta</span> · <span class="amarelo">● até meta + 15 pts</span> · <span class="vermelho">● acima</span><br>
+          Campos de despesa vazios são <span class="amarelo">estimados</span> pelos percentuais em ⚙ Parâmetros.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ficha do imóvel -->
+<dialog id="dlg">
+  <div class="ficha">
+    <form class="ficha-form" id="form" onsubmit="return false">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h2 style="font-size:19px" id="fTitulo">Imóvel</h2>
+        <button type="button" class="btn secundario" style="padding:4px 10px" onclick="dlg.close()">✕</button>
+      </div>
+
+      <div class="secao"><h4>Identificação</h4>
+        <div class="campos">
+          <label class="full">Nome do edifício / imóvel<input name="nome" required></label>
+          <label>Status<select name="viabilidade">
+            <option value="analise">Em análise</option><option value="sim">Viável · vou participar</option>
+            <option value="disponivel">Disponível</option><option value="nao">Descartado</option>
+            <option value="arrematado">Arrematado</option><option value="vendido">Vendido</option></select></label>
+          <label>Situação<select name="situacao"><option value="">—</option><option>LEILÃO</option><option>LICITAÇÃO ABERTA</option><option>VENDA DIRETA</option><option>VENDA ONLINE</option></select></label>
+          <label>Nº do edital / imóvel<input name="numero"></label>
+          <label class="full">Endereço<input name="endereco"></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Condições do edital</h4>
+        <div class="campos c4">
+          <label>Financiamento<select name="financiamento"><option value="">—</option><option>SIM</option><option>NÃO</option></select></label>
+          <label>FGTS<select name="fgts"><option value="">—</option><option>SIM</option><option>NÃO</option></select></label>
+          <label>Despesas por conta<select name="despesas"><option value="">—</option><option>ARREMATANTE</option><option>ACIMA DE 10% CAIXA</option></select></label>
+          <label>Condomínio por conta<select name="condominioResp"><option value="">—</option><option>ARREMATANTE</option><option>ACIMA DE 10% CAIXA</option></select></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Leilão</h4>
+        <div class="campos">
+          <label>Valor 1º leilão<input name="v1" type="number" step="0.01"></label>
+          <label>Data 1º leilão<input name="d1" type="date"></label>
+          <label>Hora<input name="h1" type="time"></label>
+          <label>Valor 2º leilão<input name="v2" type="number" step="0.01"></label>
+          <label>Data 2º leilão<input name="d2" type="date"></label>
+          <label>Hora<input name="h2" type="time"></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Análise de custos</h4>
+        <div class="campos">
+          <label>Valor de mercado<input name="mercado" type="number" step="0.01"></label>
+          <label>Minha proposta<input name="proposta" type="number" step="0.01" placeholder="usa o 2º/1º leilão"></label>
+          <label>Débitos<input name="debitos" type="number" step="0.01"></label>
+          <label>Despesas leilão <span class="estimado" id="eLeilao"></span><input name="despLeilao" type="number" step="0.01"></label>
+          <label>Despesas desocupação <span class="estimado" id="eDesoc"></span><input name="despDesoc" type="number" step="0.01"></label>
+          <label>Reforma <span class="estimado" id="eRef"></span><input name="reforma" type="number" step="0.01"></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Consulta de débitos</h4>
+        <div class="campos">
+          <label>Déb. condominiais<select name="debCond"></select></label>
+          <label>Déb. tributários (IPTU)<select name="debTrib"></select></label>
+          <label>Processo judicial<select name="processo"></select></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Aluguel (2ª análise)</h4>
+        <div class="campos">
+          <label>Aluguel estimado<input name="aluguel" type="number" step="0.01"></label>
+          <label>Condomínio<input name="condominio" type="number" step="0.01"></label>
+          <label>Parcela do financiamento<input name="parcela" type="number" step="0.01"></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Venda</h4>
+        <div class="campos c2">
+          <label>Valor vendido<input name="vendido" type="number" step="0.01"></label>
+          <label>Data da venda<input name="dataVenda" type="date"></label>
+        </div>
+      </div>
+
+      <div class="secao"><h4>Observações</h4>
+        <textarea name="obs" placeholder="Ocupação, processos, IPTU, visitas..."></textarea>
+      </div>
+
+      <div class="rodape-ficha">
+        <button type="button" class="btn secundario" id="fExcluir" style="color:var(--perigo)">Excluir</button>
+        <span style="display:flex;gap:8px">
+          <button type="button" class="btn secundario" onclick="dlg.close()">Cancelar</button>
+          <button type="button" class="btn" id="fSalvar">Salvar</button>
+        </span>
+      </div>
+    </form>
+
+    <aside class="ficha-calc" id="calc"></aside>
+  </div>
+</dialog>
+
+<!-- Parâmetros -->
+<dialog id="dlgCfg" style="width:min(420px,92vw);padding:22px">
+  <h2 style="font-size:17px;margin-bottom:6px">⚙ Parâmetros da análise</h2>
+  <p class="nota" style="margin-bottom:14px">Usados quando os campos de despesa estão vazios e para o lance máximo.</p>
+  <div class="campos c2">
+    <label>Meta: custo até (% do mercado)<input id="cMeta" type="number" step="1"></label>
+    <label>Despesas do leilão (% do lance)<input id="cLeilao" type="number" step="0.5"></label>
+    <label>Desocupação (% do lance)<input id="cDesoc" type="number" step="0.5"></label>
+    <label>Reforma (% do lance)<input id="cRef" type="number" step="0.5"></label>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">
+    <button class="btn secundario" onclick="dlgCfg.close()">Cancelar</button>
+    <button class="btn" id="cSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+/* ================= DADOS ================= */
+let imoveis = Store.get("leilao", null);
+if (!imoveis) imoveis = [];   // os imóveis vêm da nuvem (os da planilha subiram no primeiro login)
+let cfg = Store.get("leilao-cfg", { meta: 70, leilao: 10, desoc: 5, reforma: 10 });
+const salvar = () => Store.set("leilao", imoveis);
+
+const STATUS = {
+  analise: "Em análise", sim: "Viável", disponivel: "Disponível",
+  nao: "Descartado", arrematado: "Arrematado", vendido: "Vendido",
+};
+const DEBITO_OPC = ["", "NÃO VERIFICADO", "NÃO TEM", "DÍVIDAS", "N/A"];
+const NUMS = ["v1", "v2", "mercado", "proposta", "debitos", "despLeilao", "despDesoc", "reforma", "aluguel", "condominio", "parcela", "vendido"];
+
+const brl = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl2 = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "";
+const cidade = e => { const m = (e || "").match(/CEP:?\s*[\d.-]+,\s*(.+)$/i); return m ? m[1].replace(/\s*-\s*/, " · ") : ""; };
+
+/* ================= CÁLCULO ================= */
+function analisar(im) {
+  const lance = im.proposta || im.v2 || im.v1 || 0;
+  const est = {};
+  const val = (campo, pct) => { if (im[campo] != null && im[campo] !== "") return im[campo]; est[campo] = true; return lance * pct / 100; };
+  const despLeilao = val("despLeilao", cfg.leilao), despDesoc = val("despDesoc", cfg.desoc), reforma = val("reforma", cfg.reforma);
+  const debitos = im.debitos || 0;
+  const custo = lance + debitos + despLeilao + despDesoc + reforma;
+  const pct = im.mercado && lance ? custo / im.mercado * 100 : null;
+  const lucroEst = im.mercado && lance ? im.mercado - custo : null;
+  // Lance máximo para o custo total ficar na meta
+  const fator = 1 + (est.despLeilao ? cfg.leilao / 100 : 0) + (est.despDesoc ? cfg.desoc / 100 : 0) + (est.reforma ? cfg.reforma / 100 : 0);
+  const fixos = debitos + (est.despLeilao ? 0 : despLeilao) + (est.despDesoc ? 0 : despDesoc) + (est.reforma ? 0 : reforma);
+  const lanceMax = im.mercado ? (im.mercado * cfg.meta / 100 - fixos) / fator : null;
+  const renda = im.aluguel ? im.aluguel - (im.parcela || 0) : null;
+  const lucroReal = im.vendido && lance ? im.vendido - custo : null;
+  // Próxima data de leilão
+  const datas = [[im.d1, im.h1, im.v1, "1º"], [im.d2, im.h2, im.v2, "2º"]].filter(d => d[0]);
+  const futura = datas.find(d => d[0] >= hoje());
+  const ref = futura || datas[datas.length - 1] || null;
+  return { lance, despLeilao, despDesoc, reforma, debitos, custo, pct, lucroEst, lanceMax, renda, lucroReal, est, prox: futura, refData: ref };
+}
+const corPct = p => p == null ? "var(--texto-2)" : p <= cfg.meta ? "var(--sucesso)" : p <= cfg.meta + 15 ? "var(--alerta)" : "var(--perigo)";
+const classePct = p => p == null ? "" : p <= cfg.meta ? "verde" : p <= cfg.meta + 15 ? "amarelo" : "vermelho";
+
+function iconeDeb(v, nome) {
+  const t = (v || "").toUpperCase();
+  const ic = /D[IÍ]VIDA/.test(t) ? "🔴" : /NÃO TEM|N\/A/.test(t) ? "🟢" : /VERIFICADO/.test(t) ? "⚪" : "·";
+  return `<span title="${nome}: ${esc(v || "sem informação")}">${ic}</span>`;
+}
+
+/* ================= TELA ================= */
+let filtro = "ativos", busca = "", ordem = { campo: "data", dir: 1 };
+const FILTROS = [["ativos", "Ativos"], ["analise", "Em análise"], ["sim", "Viáveis"], ["disponivel", "Disponível"], ["arrematado", "Arrematados"], ["vendido", "Vendidos"], ["nao", "Descartados"], ["todos", "Todos"]];
+const ehAtivo = im => ["analise", "sim", "disponivel"].includes(im.viabilidade);
+
+function render() {
+  const A = imoveis.map(im => ({ im, a: analisar(im) }));
+
+  // KPIs
+  const ativos = A.filter(x => ehAtivo(x.im));
+  kAnalise.textContent = ativos.length;
+  kAnaliseN.textContent = `${A.filter(x => x.a.prox && ehAtivo(x.im)).length} com leilão agendado`;
+  const viaveis = ativos.filter(x => x.a.pct != null && x.a.pct <= cfg.meta);
+  kViaveis.textContent = viaveis.length;
+  kViaveisN.textContent = `custo ≤ ${cfg.meta}% do mercado`;
+  const proximos = A.filter(x => x.a.prox && x.im.viabilidade !== "nao" && x.im.viabilidade !== "vendido")
+    .sort((a, b) => (a.a.prox[0] + a.a.prox[1]).localeCompare(b.a.prox[0] + b.a.prox[1]));
+  if (proximos[0]) {
+    const p = proximos[0];
+    kProx.textContent = `${dataBR(p.a.prox[0])} ${p.a.prox[1] || ""}`;
+    kProxN.textContent = `${p.im.nome} · ${diasAte(p.a.prox[0])}`;
+  } else { kProx.textContent = "—"; kProxN.textContent = "nenhum agendado"; }
+  const vend = A.filter(x => x.im.viabilidade === "vendido");
+  kVend.textContent = vend.length;
+  kVendN.textContent = `${A.filter(x => x.im.viabilidade === "arrematado").length} arrematado(s) em andamento`;
+  const comVenda = vend.filter(x => x.a.lucroReal != null);
+  const lucro = comVenda.reduce((s, x) => s + x.a.lucroReal, 0);
+  kLucro.textContent = brl(lucro);
+  kLucro.className = "valor " + (lucro >= 0 ? "verde" : "vermelho");
+  kLucroN.textContent = comVenda.length ? `em ${comVenda.length} venda(s) com valor informado` : "informe o valor vendido";
+
+  // Filtros
+  const cont = id => id === "todos" ? A.length : id === "ativos" ? ativos.length : A.filter(x => x.im.viabilidade === id).length;
+  filtros.innerHTML = FILTROS.map(([id, n]) => `<button class="chip ${filtro === id ? "ativo" : ""}" data-f="${id}">${n}<small>${cont(id)}</small></button>`).join("")
+    + `<input class="busca" id="inBusca" placeholder="🔎 Buscar nome, cidade, edital" value="${esc(busca)}">`;
+  document.getElementById("inBusca").oninput = e => { busca = e.target.value; const pos = e.target.selectionStart; render(); const b = document.getElementById("inBusca"); b.focus(); b.setSelectionRange(pos, pos); };
+
+  // Lista
+  const q = busca.toLowerCase();
+  let L = A.filter(x => filtro === "todos" || (filtro === "ativos" ? ehAtivo(x.im) : x.im.viabilidade === filtro))
+    .filter(x => !q || [x.im.nome, x.im.endereco, x.im.numero, x.im.obs].join(" ").toLowerCase().includes(q));
+  const chave = x => ({ nome: x.im.nome, viabilidade: STATUS[x.im.viabilidade], data: x.a.refData ? x.a.refData[0] : "9999",
+    lance: x.a.lance, mercado: x.im.mercado || 0, custo: x.a.custo, pct: x.a.pct ?? 999 })[ordem.campo];
+  L.sort((a, b) => { const va = chave(a), vb = chave(b); return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * ordem.dir; });
+
+  vazio.style.display = L.length ? "none" : "block";
+  lista.innerHTML = L.map(({ im, a }) => {
+    const ref = a.refData;
+    const passado = ref && ref[0] < hoje();
+    return `<tr onclick="abrir('${im.id}')">
+      <td><div class="nome">${esc(im.nome)}</div><div class="sub">${esc(cidade(im.endereco) || im.numero || "")}</div></td>
+      <td><span class="badge b-${im.viabilidade}">${STATUS[im.viabilidade] || im.viabilidade}</span>${im.situacao ? `<div class="sub" style="margin-top:3px">${esc(im.situacao)}</div>` : ""}</td>
+      <td style="white-space:nowrap">${ref ? `<div style="${passado ? "color:var(--texto-2)" : ""}">${dataBR(ref[0])} <span class="sub">${ref[3]}</span></div><div class="sub">${passado ? "encerrado" : diasAte(ref[0])}</div>` : `<span class="sub">sem data</span>`}</td>
+      <td class="num">${a.lance ? brl(a.lance) : "—"}${im.proposta ? `<div class="sub">proposta</div>` : im.v2 ? `<div class="sub">2º leilão</div>` : ""}</td>
+      <td class="num">${brl(im.mercado)}</td>
+      <td class="num">${a.lance ? brl(a.custo) : "—"}</td>
+      <td class="num">${a.pct != null ? `<div class="pct"><b class="${classePct(a.pct)}">${a.pct.toFixed(0)}%</b><div class="mini"><div style="width:${Math.min(a.pct, 100)}%;background:${corPct(a.pct)}"></div></div></div>` : "—"}</td>
+      <td class="checks">${iconeDeb(im.debCond, "Condominiais")}${iconeDeb(im.debTrib, "Tributários")}${iconeDeb(im.processo, "Processo judicial")}</td>
+    </tr>`;
+  }).join("");
+
+  // Próximos leilões
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  proximos_.innerHTML = proximos.length ? proximos.slice(0, 6).map(({ im, a }) => {
+    const [d, h, v, n] = a.prox, dias = Math.round((new Date(d + "T00:00") - new Date(hoje() + "T00:00")) / 864e5);
+    return `<div class="prox" onclick="abrir('${im.id}')">
+      <div class="data"><b>${d.slice(8, 10)}</b><span>${MESES[+d.slice(5, 7) - 1]}</span></div>
+      <div style="flex:1;min-width:0">
+        <div class="nome" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(im.nome)}</div>
+        <div class="sub">${n} leilão ${h ? "· " + h : ""} · ${brl(v)}${a.pct != null ? ` · <b class="${classePct(a.pct)}">${a.pct.toFixed(0)}%</b>` : ""}</div>
+        <div class="falta ${dias <= 7 ? "vermelho" : dias <= 30 ? "amarelo" : ""}">${diasAte(d)}</div>
+      </div>
+    </div>`;
+  }).join("") : `<div class="nota">Nenhum leilão futuro agendado.</div>`;
+}
+function diasAte(d) {
+  const n = Math.round((new Date(d + "T00:00") - new Date(hoje() + "T00:00")) / 864e5);
+  return n === 0 ? "hoje" : n === 1 ? "amanhã" : n > 0 ? `em ${n} dias` : `há ${-n} dias`;
+}
+
+filtros.onclick = e => { const b = e.target.closest("[data-f]"); if (b) { filtro = b.dataset.f; render(); } };
+document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => {
+  ordem = { campo: th.dataset.s, dir: ordem.campo === th.dataset.s ? -ordem.dir : 1 };
+  document.querySelectorAll("th[data-s]").forEach(t => t.textContent = t.textContent.replace(/ [▲▼]$/, ""));
+  th.textContent += ordem.dir > 0 ? " ▲" : " ▼";
+  render();
+});
+
+/* ================= FICHA ================= */
+let editId = null;
+["debCond", "debTrib", "processo"].forEach(n => form[n].innerHTML = DEBITO_OPC.map(o => `<option value="${o}">${o || "—"}</option>`).join(""));
+
+function lerForm() {
+  const im = {};
+  [...form.elements].forEach(el => { if (!el.name) return; im[el.name] = NUMS.includes(el.name) ? (el.value === "" ? null : parseFloat(el.value)) : el.value; });
+  return im;
+}
+function abrir(id) {
+  editId = id;
+  const im = id ? imoveis.find(x => x.id === id) : { viabilidade: "analise" };
+  [...form.elements].forEach(el => {
+    if (!el.name) return;
+    const v = im[el.name];
+    if (el.tagName === "SELECT" && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); // valores da planilha fora da lista
+    el.value = v ?? "";
+  });
+  fTitulo.textContent = id ? im.nome : "Novo imóvel";
+  fExcluir.style.display = id ? "" : "none";
+  calcular();
+  dlg.showModal();
+}
+function calcular() {
+  const im = lerForm(), a = analisar(im);
+  eLeilao.textContent = a.est.despLeilao && a.lance ? `est. ${cfg.leilao}%` : "";
+  eDesoc.textContent = a.est.despDesoc && a.lance ? `est. ${cfg.desoc}%` : "";
+  eRef.textContent = a.est.reforma && a.lance ? `est. ${cfg.reforma}%` : "";
+  form.despLeilao.placeholder = a.lance ? brl2(a.lance * cfg.leilao / 100) : "";
+  form.despDesoc.placeholder = a.lance ? brl2(a.lance * cfg.desoc / 100) : "";
+  form.reforma.placeholder = a.lance ? brl2(a.lance * cfg.reforma / 100) : "";
+  const e = c => a.est[c] ? ` <span class="estimado">est.</span>` : "";
+  const origem = im.proposta ? "proposta" : im.v2 ? "2º leilão" : im.v1 ? "1º leilão" : "";
+
+  calc.innerHTML = `
+    <div class="nota">Custo total ÷ mercado</div>
+    <div class="grande ${classePct(a.pct)}">${a.pct != null ? a.pct.toFixed(1) + "%" : "—"}</div>
+    <div class="barra-meta"><div class="fill" style="width:${Math.min(a.pct || 0, 100)}%;background:${corPct(a.pct)}"></div><div class="marca" style="left:${cfg.meta}%" title="meta ${cfg.meta}%"></div></div>
+    <div class="nota">${a.pct == null ? "Preencha lance e valor de mercado" : a.pct <= cfg.meta ? `✅ Dentro da meta de ${cfg.meta}%` : `⚠️ ${(a.pct - cfg.meta).toFixed(1)} pts acima da meta de ${cfg.meta}%`}</div>
+
+    <div style="margin-top:16px">
+      <div class="calc-linha"><span>Lance <span class="sub">${origem}</span></span><b>${brl2(a.lance)}</b></div>
+      <div class="calc-linha"><span>Débitos</span><span>${brl2(a.debitos)}</span></div>
+      <div class="calc-linha"><span>Despesas leilão${e("despLeilao")}</span><span>${brl2(a.despLeilao)}</span></div>
+      <div class="calc-linha"><span>Desocupação${e("despDesoc")}</span><span>${brl2(a.despDesoc)}</span></div>
+      <div class="calc-linha"><span>Reforma${e("reforma")}</span><span>${brl2(a.reforma)}</span></div>
+      <div class="calc-linha total"><span>Custo total</span><span>${brl2(a.custo)}</span></div>
+      <div class="calc-linha"><span>Valor de mercado</span><span>${brl2(im.mercado)}</span></div>
+      <div class="calc-linha total"><span>Lucro estimado</span><b class="${a.lucroEst >= 0 ? "verde" : "vermelho"}">${brl2(a.lucroEst)}</b></div>
+      ${a.lucroEst != null && a.custo ? `<div class="calc-linha"><span>Retorno sobre o custo</span><span>${(a.lucroEst / a.custo * 100).toFixed(1)}%</span></div>` : ""}
+    </div>
+
+    <div class="destaque">
+      <div class="nota">🎯 Lance máximo para ficar em ${cfg.meta}%</div>
+      <div style="font-size:22px;font-weight:700">${a.lanceMax > 0 ? brl2(a.lanceMax) : "—"}</div>
+      ${a.lanceMax > 0 && a.lance ? `<div class="nota">${a.lance <= a.lanceMax ? `folga de ${brl(a.lanceMax - a.lance)}` : `lance atual está ${brl(a.lance - a.lanceMax)} acima`}</div>` : ""}
+    </div>
+
+    ${im.aluguel ? `<div class="destaque">
+      <div class="nota">🏘 2ª análise · aluguel</div>
+      <div class="calc-linha"><span>Aluguel − parcela</span><b class="${a.renda >= 0 ? "verde" : "vermelho"}">${brl2(a.renda)}/mês</b></div>
+      ${im.condominio ? `<div class="calc-linha"><span>Descontando condomínio</span><span>${brl2(a.renda - im.condominio)}/mês</span></div>` : ""}
+      ${a.custo ? `<div class="calc-linha"><span>Rentabilidade bruta</span><span>${(im.aluguel / a.custo * 100).toFixed(2)}% a.m.</span></div>` : ""}
+    </div>` : ""}
+
+    ${im.vendido ? `<div class="destaque">
+      <div class="nota">💰 Resultado da venda</div>
+      <div class="calc-linha"><span>Vendido por</span><span>${brl2(im.vendido)}</span></div>
+      <div class="calc-linha total"><span>Lucro realizado</span><b class="${a.lucroReal >= 0 ? "verde" : "vermelho"}">${brl2(a.lucroReal)}</b></div>
+      ${a.custo ? `<div class="calc-linha"><span>Retorno</span><span>${(a.lucroReal / a.custo * 100).toFixed(1)}%</span></div>` : ""}
+    </div>` : ""}
+  `;
+}
+form.addEventListener("input", calcular);
+form.addEventListener("change", calcular);
+
+fSalvar.onclick = () => {
+  const dados = lerForm();
+  if (!dados.nome.trim()) return alert("Informe o nome do imóvel.");
+  if (editId) Object.assign(imoveis.find(x => x.id === editId), dados);
+  else imoveis.push({ id: "im" + Date.now().toString(36), ...dados });
+  salvar(); dlg.close(); render();
+};
+fExcluir.onclick = () => {
+  if (!confirm("Excluir este imóvel?")) return;
+  imoveis = imoveis.filter(x => x.id !== editId); salvar(); dlg.close(); render();
+};
+btnNovo.onclick = () => abrir(null);
+
+/* ================= PARÂMETROS ================= */
+btnConfig.onclick = () => { cMeta.value = cfg.meta; cLeilao.value = cfg.leilao; cDesoc.value = cfg.desoc; cRef.value = cfg.reforma; dlgCfg.showModal(); };
+cSalvar.onclick = () => {
+  cfg = { meta: +cMeta.value || 70, leilao: +cLeilao.value || 0, desoc: +cDesoc.value || 0, reforma: +cRef.value || 0 };
+  Store.set("leilao-cfg", cfg); dlgCfg.close(); render();
+};
+
+render();
+</script>
+</body>
+</html>

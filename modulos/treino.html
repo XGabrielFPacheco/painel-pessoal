@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Treino</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); } .azul { color: var(--primaria); }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .chip { padding: 6px 13px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpis .card { padding: 14px; } .kpis .valor { font-size: 20px; }
+  @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  input, select, textarea { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  .semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  @media (max-width: 1000px) { .semana { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .semana { grid-template-columns: 1fr; } }
+  .dia { cursor: pointer; padding: 14px; transition: border-color .15s; }
+  .dia:hover { border-color: var(--primaria); }
+  .dia.hoje { border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria); }
+  .dia .nomeDia { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-2); display: flex; justify-content: space-between; }
+  .dia .sessao { font-weight: 600; margin: 6px 0 4px; line-height: 1.3; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; margin-right: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 11px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 7px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 8px 6px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  tr.bloco td { background: var(--bg-2); font-weight: 600; color: var(--primaria); font-size: 12.5px; }
+  tr.feito td { color: var(--texto-2); } tr.feito td.ex { text-decoration: line-through; }
+  .tabela-wrap { overflow-x: auto; }
+  .regras li { margin: 6px 0 6px 18px; font-size: 14px; }
+  .nota-box { font-size: 13px; color: var(--texto-2); background: var(--bg-2); border-left: 3px solid var(--primaria); padding: 9px 12px; border-radius: 6px; margin-bottom: 12px; }
+  .nota-box.alerta { border-color: var(--alerta); }
+  .fase { border-left: 4px solid var(--borda); padding: 10px 14px; margin-bottom: 10px; background: var(--bg-2); border-radius: 0 10px 10px 0; }
+  .fase.atual { border-left-color: var(--primaria); background: color-mix(in srgb, var(--primaria) 10%, var(--bg-2)); }
+  .escala { display: flex; gap: 4px; flex-wrap: wrap; }
+  .escala button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--borda); background: var(--bg); color: var(--texto); cursor: pointer; font: inherit; }
+  .escala button.sel { color: #fff; border-color: transparent; }
+  .grafico { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid var(--borda); position: relative; }
+  .grafico div { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+  .grafico .limite { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--perigo); }
+  .registro-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 700px) { .registro-form { grid-template-columns: 1fr; } }
+  .registro-form label { font-size: 12px; color: var(--texto-2); display: block; }
+  .lnk { background: none; border: 0; color: var(--texto-2); cursor: pointer; font: inherit; }
+  .lnk:hover { color: var(--perigo); }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+    <div>
+      <div class="titulo">🏋️ Treino</div>
+      <div class="subtitulo" style="margin:0">Prescrição semanal: retorno gradual ao CrossFit, com proteção do joelho</div>
+    </div>
+    <label class="sub" style="display:flex;gap:8px;align-items:center">Início do plano <input type="date" id="inicio" style="width:160px"></label>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="barra" id="vistas"></div>
+  <div id="conteudo"></div>
+</div>
+
+<script>
+/* =========================================================
+   PRESCRIÇÃO (da planilha Prescricao_Semanal_Treino.xlsx)
+   Linhas de exercício: [exercício, séries, reps/tempo, descanso, carga/RPE, observação]
+   Linha que começa com "▶" = título de bloco
+   ========================================================= */
+const SEMANA = [
+  { dia: "Segunda", id: "forcaA", sessao: "Força A – Inferiores (dominante de quadril + joelho protegido)", local: "Academia", dur: "50 min", int: "Moderada-alta", logica: "Dia mais pesado de pernas da semana" },
+  { dia: "Terça", id: "natacao1", sessao: "Natação 1 – Técnica + aeróbio", local: "Piscina", dur: "30 min (~800 m)", int: "Leve-moderada", logica: "Recuperação ativa das pernas, sem impacto" },
+  { dia: "Quarta", id: "lpo", sessao: "LPO – Técnica e potência", local: "Academia", dur: "50 min", int: "Moderada", logica: "≥48 h após Força A; cargas submáximas" },
+  { dia: "Quinta", id: "forcaB", sessao: "Força B – Superiores (empurrar/puxar) + core", local: "Academia", dur: "50 min", int: "Moderada", logica: "Pernas descansam" },
+  { dia: "Sexta", id: "natacao2", sessao: "Natação 2 – Intervalado leve", local: "Piscina", dur: "30 min (~800 m)", int: "Moderada", logica: "Solta o corpo antes do treino de sábado" },
+  { dia: "Sábado", id: "forcaC", sessao: "Força C – Corpo inteiro (posterior + unilateral leve)", local: "Academia", dur: "50 min", int: "Moderada", logica: "Carga de perna reduzida vs. segunda" },
+  { dia: "Domingo", id: "mobilidade", sessao: "Mobilidade em casa", local: "Casa", dur: "25–35 min", int: "Muito leve", logica: "Descanso ativo: tornozelo, escápula, quadril e ombro" },
+];
+const REGRAS = [
+  "Dor no joelho durante o treino: aceitável até 3/10 e que volte ao normal em 24 h. Acima disso, reduza carga/amplitude ou troque o exercício.",
+  "Sem corrida, saltos, pular corda ou box jump nesta fase (ver Progressão para a reintrodução).",
+  "Nunca treine força de pernas em dias consecutivos (Seg → Qua LPO → Sáb).",
+  "Semana 4 de cada ciclo = deload (reduzir ~30–40% do volume).",
+  "Na natação, evite pernada de peito (rã): estressa o joelho. Prefira crawl, costas e borboleta leve.",
+];
+const SESSOES = {
+  forcaA: { titulo: "Força A – Inferiores", nota: "", linhas: [
+    ["▶ Aquecimento (8 min)"],
+    ["Bike leve ou remo", "1", "5 min", "—", "RPE 3", "Sem impacto"],
+    ["Ativação: ponte de glúteo + miniband lateral + TKE (extensão terminal de joelho com elástico)", "2", "12 cada", "30 s", "Elástico", "Ativa glúteo/VMO antes de carregar"],
+    ["▶ Bloco principal"],
+    ["Agachamento em caixa (box squat) ou goblet até profundidade sem dor", "4", "6–8", "90–120 s", "RPE 7", "Tempo 3-0-1; tíbia vertical; ajuste a altura da caixa"],
+    ["Levantamento terra romeno (RDL)", "3", "8–10", "90 s", "RPE 7", "Dominante de quadril: pouca carga no joelho"],
+    ["Hip thrust", "3", "10–12", "75 s", "RPE 7–8", "Pausa de 1 s no topo"],
+    ["Step-up em caixa baixa (excêntrico lento)", "3", "8 cada perna", "60 s", "Halteres leves", "Descida 3 s, joelho alinhado ao 2º dedo"],
+    ["Mesa flexora / leg curl", "3", "10–12", "60 s", "RPE 7", "Fortalece isquiotibiais, protege o joelho"],
+    ["▶ Finalização (8 min)"],
+    ["Prancha + Pallof press", "3", "30 s / 10 cada lado", "45 s", "—", "Core anti-rotação"],
+    ["Panturrilha em pé (excêntrico lento)", "3", "12–15", "45 s", "RPE 7", "Tendão patelar e tornozelo mais robustos"],
+  ] },
+  lpo: { titulo: "LPO – Técnica e potência", nota: "Nas primeiras 4 semanas evite squat snatch/squat clean pesados e reposição de barra com queda; progrida para recepção em agachamento total conforme o joelho permitir.", linhas: [
+    ["▶ Aquecimento (10 min)"],
+    ["Remo + mobilidade de tornozelo/quadril/torácica com bastão", "1", "6 min", "—", "RPE 3", "Foco em posição de recepção"],
+    ["Drills com PVC: tall snatch, muscle snatch, drop under", "2", "5 cada", "—", "Barra vazia", "Sem salto; recepção apenas em pé/agachado confortável"],
+    ["▶ Técnica / potência (25 min)"],
+    ["Power snatch (ou hang power snatch)", "5", "2", "90 s", "60–70% do máx", "Recepção alta; evitar absorver impacto com joelhos"],
+    ["Power clean (ou hang power clean)", "5", "2", "90 s", "65–75%", "Aterrissagem suave, quadril para trás"],
+    ["▶ Força de base (12 min)"],
+    ["Pull de arranco ou clean pull", "4", "3", "90 s", "80–90% do clean", "Sem carga excessiva de recepção"],
+    ["Front squat até profundidade tolerada", "3", "5", "2 min", "RPE 7", "Pare antes de qualquer dor"],
+    ["▶ Final (3 min)"],
+    ["Alongamento de quadríceps e flexores de quadril", "1", "2x30 s", "—", "—", "Respiração calma"],
+  ] },
+  forcaB: { titulo: "Força B – Superiores + Core", nota: "", linhas: [
+    ["▶ Aquecimento (8 min)"],
+    ["Remo ou bike leve", "1", "4 min", "—", "RPE 3", ""],
+    ["Rotação externa com elástico + face pull + serrátil na parede", "2", "12", "30 s", "Elástico", "Ativação escapular"],
+    ["▶ Bloco principal"],
+    ["Supino com barra ou halteres", "4", "6–8", "2 min", "RPE 7–8", ""],
+    ["Remada curvada / remada unilateral", "4", "8–10", "90 s", "RPE 7–8", "Joelhos levemente flexionados"],
+    ["Desenvolvimento militar (halteres, em pé ou sentado)", "3", "8", "90 s", "RPE 7", ""],
+    ["Barra fixa assistida ou puxada alta", "3", "6–10", "90 s", "RPE 7–8", ""],
+    ["▶ Complementar"],
+    ["Remada alta no cabo / face pull", "3", "12–15", "45 s", "RPE 7", "Saúde do ombro"],
+    ["Tríceps na polia + rosca bíceps (bi-set)", "3", "10–12", "45 s", "RPE 7", ""],
+    ["Dead bug + Prancha lateral", "3", "10 / 30 s", "30 s", "—", "Core sem sobrecarga no joelho"],
+  ] },
+  forcaC: { titulo: "Força C – Corpo inteiro", nota: "", linhas: [
+    ["▶ Aquecimento (8 min)"],
+    ["Bike leve + mobilidade dinâmica", "1", "5 min", "—", "RPE 3", ""],
+    ["Ponte unilateral + monster walk", "2", "10 cada", "30 s", "Miniband", ""],
+    ["▶ Bloco principal"],
+    ["Levantamento terra (convencional ou trap bar)", "4", "5", "2 min", "RPE 7", "Trap bar mais amigável ao joelho"],
+    ["Agachamento búlgaro com amplitude reduzida OU Spanish squat isométrico", "3", "6–8 cada / 5x30 s", "75 s", "Leve", "Spanish squat com faixa: analgésico para o tendão patelar"],
+    ["Supino inclinado com halteres", "3", "8–10", "90 s", "RPE 7", ""],
+    ["Remada no TRX / cabo sentado", "3", "10–12", "75 s", "RPE 7", ""],
+    ["Farmer's walk (caminhada com carga)", "3", "30–40 m", "60 s", "Pesado moderado", "Core e pegada, baixo impacto"],
+    ["▶ Finalização (6 min)"],
+    ["Circuito de core: hollow hold, bird-dog, Pallof press", "2", "30 s cada", "30 s", "—", ""],
+  ] },
+  natacao1: { titulo: "Natação 1 – Técnica + aeróbio", nota: "Evite pernada de peito. Pernada de crawl suave, vinda do quadril. Use nadadeira curta só se não houver dor.", natacao: true, linhas: [
+    ["Aquecimento", "200 m crawl fácil (alternar 50 crawl / 50 costas)", "200 m"],
+    ["Técnica", "4×50 m drills (catch-up, punho fechado, perna lateral) – 20 s desc.", "200 m"],
+    ["Bloco principal", "3×100 m crawl ritmo moderado – 20 s desc.", "300 m"],
+    ["Volta à calma", "100 m costas fácil", "100 m"],
+  ] },
+  natacao2: { titulo: "Natação 2 – Intervalado leve", nota: "Evite pernada de peito. Pernada de crawl suave, vinda do quadril. Use nadadeira curta só se não houver dor.", natacao: true, linhas: [
+    ["Aquecimento", "200 m crawl fácil", "200 m"],
+    ["Bloco principal", "8×50 m: alternar rápido / fácil – 15 s desc.", "400 m"],
+    ["Pull buoy", "1×100 m com pull buoy (reduz a pernada)", "100 m"],
+    ["Volta à calma", "100 m costas fácil", "100 m"],
+  ] },
+  mobilidade: { titulo: "Mobilidade em casa", nota: "", mobilidade: true, linhas: [
+    ["Estabilidade de tornozelo", "Dorsiflexão na parede (joelho no 2º dedo)", "3", "10 cada", "Calcanhar sempre no chão"],
+    ["Estabilidade de tornozelo", "Equilíbrio unipodal (olhos abertos → fechados)", "3", "30 s cada", "Progrida para superfície instável"],
+    ["Estabilidade de tornozelo", "Caminhada de tornozelo com miniband (inversão/eversão)", "2", "12 cada", "Controle, sem balançar"],
+    ["Estabilidade escapular", "Wall slides com serrátil", "3", "10", "Costelas fechadas"],
+    ["Estabilidade escapular", "Prancha com protração escapular (push-up plus)", "3", "10", "Empurre o chão"],
+    ["Estabilidade escapular", "Y-T-W no chão ou banco", "2", "8 cada", "Leve, foco no controle"],
+    ["Mobilidade de quadril", "Couch stretch (quadríceps/flexor de quadril ajoelhado)", "3", "45 s cada lado", "Use almofada no joelho; progrida devagar"],
+    ["Mobilidade de quadril", "90/90 de quadril com rotações", "2", "8 cada", "Postura alta"],
+    ["Mobilidade de quadril", "Agachamento profundo com pausa (goblet leve)", "2", "45 s", "Só até onde não doer"],
+    ["Mobilidade de ombro", "Pass-through com bastão/elástico", "2", "10", "Braços estendidos"],
+    ["Mobilidade de ombro", "Sleeper stretch / alongamento de peitoral na porta", "2", "40 s cada", "Sem dor aguda"],
+    ["Mobilidade de ombro", "Círculos de ombro com elástico (CARs)", "2", "5 cada direção", "Lento e controlado"],
+  ] },
+};
+const FASES = [
+  { nome: "1 – Base", de: 1, ate: 4, obj: "Força e controle do joelho; hábito de treino", muda: "Plano acima. Sem impacto. Natação e bike como cardio. Semana 4 = deload (−30%).", criterio: "Dor ≤2/10 em agachamento e escadas" },
+  { nome: "2 – Carga", de: 5, ate: 8, obj: "Aumentar carga e volume", muda: "+5–10% de carga/volume por semana (Força); LPO sobe para 75–85%; adicionar remo ergômetro e bike intervalada.", criterio: "Agachar 6 reps sem dor; step-down lento sem desvio de joelho" },
+  { nome: "3 – Impacto leve", de: 9, ate: 12, obj: "Reintroduzir impacto de forma controlada", muda: "Step-down com salto baixo, skipping leve, saltos laterais baixos (2×10), corrida leve 1–2 min ×4 em esteira. Wall balls leves, KB swing. 1 WOD curto/semana sem saltos.", criterio: "Sem dor na manhã seguinte; sem inchaço" },
+  { nome: "Retorno", de: 13, ate: 999, obj: "Volta ao CrossFit com adaptações", muda: "WODs com versões sem impacto (remo, bike, step-over). Integrar box jump (step down) e double-under aos poucos.", criterio: "Se a dor ≥4/10, volte uma fase" },
+];
+
+/* =========================================================
+   DADOS DO USUÁRIO: hub:treino
+   ========================================================= */
+let db = Object.assign({ inicio: "", registros: [] }, Store.get("treino", {}));
+const salvar = () => Store.set("treino", db);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "—";
+const idxHoje = () => (new Date().getDay() + 6) % 7;   // 0 = segunda
+const corDor = v => v == null ? "var(--borda)" : v <= 2 ? "var(--sucesso)" : v <= 3 ? "var(--alerta)" : "var(--perigo)";
+
+function semanaDoPlano(d = hoje()) {
+  if (!db.inicio) return null;
+  const n = Math.floor((new Date(d) - new Date(db.inicio)) / (7 * 864e5)) + 1;
+  return n < 1 ? null : n;
+}
+const faseDa = s => s == null ? null : FASES.find(f => s >= f.de && s <= f.ate);
+const deload = s => s != null && s <= 12 && s % 4 === 0;
+
+inicio.value = db.inicio;
+inicio.onchange = () => { db.inicio = inicio.value; salvar(); render(); };
+
+/* =========================================================
+   TELAS
+   ========================================================= */
+const VISTAS = { hoje: "📌 Hoje", semana: "📅 Semana", progressao: "📈 Progressão", registro: "📝 Registro", regras: "⚠️ Regras" };
+let vista = "hoje", sessaoAberta = null;
+function render() {
+  const s = semanaDoPlano(), f = faseDa(s), regs = db.registros, h = hoje();
+  const ult7 = regs.filter(r => r.data > new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10));
+  const dores = regs.filter(r => r.dor != null).slice(-5);
+  const dorMedia = dores.length ? dores.reduce((t, r) => t + r.dor, 0) / dores.length : null;
+  kpis.innerHTML = `
+    <div class="card"><h3>Semana do plano</h3><div class="valor">${s ?? "—"}${deload(s) ? ` <span class="amarelo" style="font-size:13px">deload</span>` : ""}</div><div class="nota">${db.inicio ? `início ${dataBR(db.inicio)}` : "informe o início do plano"}</div></div>
+    <div class="card"><h3>Fase</h3><div class="valor" style="font-size:17px">${f ? f.nome : "—"}</div><div class="nota">${f ? f.obj : ""}</div></div>
+    <div class="card"><h3>Treinos na semana</h3><div class="valor">${ult7.length} / 7</div><div class="nota">últimos 7 dias</div></div>
+    <div class="card"><h3>Dor no joelho</h3><div class="valor" style="color:${corDor(dorMedia)}">${dorMedia != null ? dorMedia.toFixed(1) + "/10" : "—"}</div><div class="nota">média dos 5 últimos registros (limite 3)</div></div>`;
+  vistas.innerHTML = Object.entries(VISTAS).map(([k, n]) => `<button class="chip ${vista === k ? "ativo" : ""}" data-v="${k}">${n}</button>`).join("");
+  vistas.querySelectorAll(".chip").forEach(b => b.onclick = () => { vista = b.dataset.v; sessaoAberta = null; render(); });
+  ({ hoje: vHoje, semana: vSemana, progressao: vProgressao, registro: vRegistro, regras: vRegras })[vista]();
+}
+
+/* ---- 📌 Hoje: sessão do dia + registro rápido ---- */
+function vHoje() { mostrarSessao(sessaoAberta ?? idxHoje(), true); }
+function mostrarSessao(i, ehHoje) {
+  const d = SEMANA[i], ses = SESSOES[d.id], s = semanaDoPlano(), h = hoje();
+  const reg = db.registros.find(r => r.data === h && r.sessao === d.id);
+  const feitos = new Set(reg?.feitos || []);
+  const alertaDor = db.registros.filter(r => r.dor != null).slice(-1)[0];
+  let tabela;
+  if (ses.natacao) tabela = `<table><thead><tr><th style="width:32px"></th><th>Bloco</th><th>Série</th><th class="num">Distância</th></tr></thead><tbody>
+    ${ses.linhas.map((l, k) => `<tr class="${feitos.has(k) ? "feito" : ""}"><td><input type="checkbox" data-k="${k}" ${feitos.has(k) ? "checked" : ""} style="width:auto"></td><td><b>${esc(l[0])}</b></td><td class="ex">${esc(l[1])}</td><td>${esc(l[2])}</td></tr>`).join("")}
+    <tr><td></td><td colspan="2"><b>Total</b></td><td><b>≈ 800 m</b></td></tr></tbody></table>`;
+  else if (ses.mobilidade) tabela = `<table><thead><tr><th style="width:32px"></th><th>Foco</th><th>Exercício</th><th>Séries</th><th>Reps / tempo</th><th>Dica</th></tr></thead><tbody>
+    ${ses.linhas.map((l, k) => `<tr class="${feitos.has(k) ? "feito" : ""}"><td><input type="checkbox" data-k="${k}" ${feitos.has(k) ? "checked" : ""} style="width:auto"></td><td class="sub">${esc(l[0])}</td><td class="ex"><b>${esc(l[1])}</b></td><td>${esc(l[2])}</td><td>${esc(l[3])}</td><td class="sub">${esc(l[4])}</td></tr>`).join("")}</tbody></table>`;
+  else tabela = `<table><thead><tr><th style="width:32px"></th><th>Exercício</th><th>Séries</th><th>Reps / tempo</th><th>Descanso</th><th>Carga / RPE</th><th>Joelho</th></tr></thead><tbody>
+    ${ses.linhas.map((l, k) => l.length === 1 ? `<tr class="bloco"><td colspan="7">${esc(l[0])}</td></tr>`
+      : `<tr class="${feitos.has(k) ? "feito" : ""}"><td><input type="checkbox" data-k="${k}" ${feitos.has(k) ? "checked" : ""} style="width:auto"></td><td class="ex"><b>${esc(l[0])}</b></td><td>${esc(l[1])}</td><td>${esc(l[2])}</td><td>${esc(l[3])}</td><td>${esc(l[4])}</td><td class="sub">${esc(l[5])}</td></tr>`).join("")}</tbody></table>`;
+  const total = ses.linhas.filter(l => l.length > 1).length;
+  conteudo.innerHTML = `
+    ${deload(s) ? `<div class="nota-box alerta">⚠ <b>Semana ${s}: deload.</b> Reduza o volume em 30 a 40% (menos séries, mesma técnica).</div>` : ""}
+    ${alertaDor && alertaDor.dor > 3 ? `<div class="nota-box alerta">⚠ Último registro com dor ${alertaDor.dor}/10 (${dataBR(alertaDor.data)}). Reduza carga/amplitude ou troque o exercício hoje.</div>` : ""}
+    <div class="barra">${SEMANA.map((x, k) => `<button class="chip ${k === i ? "ativo" : ""}" data-dia="${k}">${x.dia.slice(0, 3)}${k === idxHoje() ? " •" : ""}</button>`).join("")}</div>
+    <div class="card">
+      <h2><span>${i === idxHoje() ? "Hoje · " : ""}${d.dia}: ${esc(d.sessao)}</span><span class="sub">${esc(d.local)} · ${esc(d.dur)} · ${esc(d.int)}</span></h2>
+      <div class="sub" style="margin:-4px 0 10px">${esc(d.logica)}</div>
+      ${ses.nota ? `<div class="nota-box">${esc(ses.nota)}</div>` : ""}
+      <div class="tabela-wrap">${tabela}</div>
+      <div class="sub" style="margin-top:6px">${feitos.size}/${total} feitos${i !== idxHoje() ? " · marcar conta para hoje" : ""}</div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>📝 Como foi? <span class="sub">${reg ? "registrado hoje ✔" : "preencha depois do treino"}</span></h2>
+      <div class="registro-form">
+        <div><label>Dor no joelho (0 a 10)</label><div class="escala" id="eDor">${[...Array(11)].map((_, v) => `<button data-v="${v}" class="${reg?.dor === v ? "sel" : ""}" style="${reg?.dor === v ? `background:${corDor(v)}` : ""}">${v}</button>`).join("")}</div></div>
+        <div><label>Cansaço (0 a 10)</label><div class="escala" id="eCan">${[...Array(11)].map((_, v) => `<button data-v="${v}" class="${reg?.cansaco === v ? "sel" : ""}" style="${reg?.cansaco === v ? "background:var(--primaria)" : ""}">${v}</button>`).join("")}</div></div>
+        <label style="grid-column:1/-1">Cargas e observações<input id="eObs" value="${esc(reg?.obs || "")}" placeholder="Ex.: box squat 40 kg, sem dor; RDL 50 kg"></label>
+      </div>
+    </div>`;
+  const garantirReg = () => {
+    let r = db.registros.find(x => x.data === h && x.sessao === d.id);
+    if (!r) { r = { id: uid(), data: h, sessao: d.id, dor: null, cansaco: null, obs: "", feitos: [] }; db.registros.push(r); db.registros.sort((a, b) => a.data.localeCompare(b.data)); }
+    return r;
+  };
+  conteudo.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => { sessaoAberta = +b.dataset.dia; render(); });
+  conteudo.querySelectorAll("input[data-k]").forEach(c => c.onchange = () => {
+    const r = garantirReg(), k = +c.dataset.k; r.feitos = c.checked ? [...new Set([...r.feitos, k])] : r.feitos.filter(x => x !== k); salvar(); render();
+  });
+  eDor.querySelectorAll("button").forEach(b => b.onclick = () => { garantirReg().dor = +b.dataset.v; salvar(); render(); });
+  eCan.querySelectorAll("button").forEach(b => b.onclick = () => { garantirReg().cansaco = +b.dataset.v; salvar(); render(); });
+  eObs.onchange = () => { garantirReg().obs = eObs.value.trim(); salvar(); };
+}
+
+/* ---- 📅 Semana ---- */
+function vSemana() {
+  const COR = { Academia: "var(--primaria)", Piscina: "#4cc3d9", Casa: "var(--sucesso)" };
+  const ini = new Date(); ini.setDate(ini.getDate() - idxHoje());
+  conteudo.innerHTML = `<div class="semana">${SEMANA.map((d, i) => {
+    const dt = new Date(ini); dt.setDate(ini.getDate() + i); const ds = dt.toISOString().slice(0, 10);
+    const r = db.registros.find(x => x.data === ds && x.sessao === d.id);
+    return `<div class="card dia ${i === idxHoje() ? "hoje" : ""}" data-i="${i}">
+      <div class="nomeDia"><span>${d.dia}</span><span>${r ? "✔" : ""}</span></div>
+      <div class="sessao">${esc(d.sessao)}</div>
+      <div><span class="tag" style="color:${COR[d.local]}">${esc(d.local)}</span><span class="sub">${esc(d.dur)}</span></div>
+      <div class="sub" style="margin-top:6px">${esc(d.int)} · ${esc(d.logica)}</div>
+      ${r?.dor != null ? `<div class="sub" style="margin-top:6px">dor <b style="color:${corDor(r.dor)}">${r.dor}</b> · cansaço ${r.cansaco ?? "—"}</div>` : ""}
+    </div>`;
+  }).join("")}</div>`;
+  conteudo.querySelectorAll(".dia").forEach(c => c.onclick = () => { vista = "hoje"; sessaoAberta = +c.dataset.i; render(); });
+}
+
+/* ---- 📈 Progressão ---- */
+function vProgressao() {
+  const s = semanaDoPlano(), f = faseDa(s);
+  conteudo.innerHTML = `<div class="card"><h2>Plano de retorno gradual ao CrossFit (12 semanas)</h2>
+    ${!db.inicio ? `<div class="nota-box alerta">Informe a data de início do plano (no topo) para ver em que fase você está.</div>` : ""}
+    ${FASES.map(x => `<div class="fase ${x === f ? "atual" : ""}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${x.nome}${x === f ? " · você está aqui" : ""}</b><span class="sub">semanas ${x.ate > 100 ? x.de + "+" : x.de + "–" + x.ate}</span></div>
+      <div style="margin:4px 0"><b class="sub">Objetivo:</b> ${esc(x.obj)}</div>
+      <div style="margin:4px 0"><b class="sub">O que muda:</b> ${esc(x.muda)}</div>
+      <div><b class="sub">Para avançar:</b> <span class="azul">${esc(x.criterio)}</span></div></div>`).join("")}
+  </div>`;
+}
+
+/* ---- 📝 Registro ---- */
+function vRegistro() {
+  const regs = [...db.registros].reverse(), nome = id => SEMANA.find(d => d.id === id)?.sessao.split(" – ")[0] || id;
+  const comDor = db.registros.filter(r => r.dor != null).slice(-40);
+  conteudo.innerHTML = `
+    <div class="card"><h2>Dor no joelho por treino <span class="sub">linha tracejada = limite 3/10</span></h2>
+      ${comDor.length ? `<div class="grafico"><div class="limite" style="bottom:30%"></div>${comDor.map(r => `<div title="${dataBR(r.data)} · ${esc(nome(r.sessao))} · dor ${r.dor}" style="height:${Math.max(r.dor * 10, 2)}%;background:${corDor(r.dor)}"></div>`).join("")}</div>`
+        : `<div class="sub">Sem registros de dor ainda. Registre em 📌 Hoje depois de cada treino.</div>`}
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Histórico</h2>
+      ${regs.length ? `<div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Sessão</th><th>Semana</th><th>Dor</th><th>Cansaço</th><th>Feitos</th><th>Cargas / observações</th><th></th></tr></thead><tbody>
+        ${regs.map(r => `<tr><td>${dataBR(r.data)}</td><td>${esc(nome(r.sessao))}</td><td>${semanaDoPlano(r.data) ?? "—"}</td>
+          <td><b style="color:${corDor(r.dor)}">${r.dor ?? "—"}</b></td><td>${r.cansaco ?? "—"}</td><td>${r.feitos.length}</td><td class="sub">${esc(r.obs)}</td>
+          <td><button class="lnk" data-del="${r.id}">✕</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="sub">Nenhum treino registrado.</div>`}
+    </div>`;
+  conteudo.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (confirm("Excluir este registro?")) { db.registros = db.registros.filter(r => r.id !== b.dataset.del); salvar(); render(); } });
+}
+
+/* ---- ⚠️ Regras ---- */
+function vRegras() {
+  conteudo.innerHTML = `<div class="card"><h2>Regras de ouro</h2><ul class="regras">${REGRAS.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+    <div class="sub" style="margin-top:12px">Em caso de dor persistente, inchaço ou falseio do joelho, procure o seu fisioterapeuta ou médico.</div></div>`;
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Finanças</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .mes { display: flex; align-items: center; gap: 8px; }
+  .mes span { min-width: 150px; text-align: center; font-weight: 600; text-transform: capitalize; }
+  .mes button { width: 34px; height: 34px; padding: 0; }
+
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); }
+  .barra-prog { height: 8px; background: var(--borda); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+  .barra-prog div { height: 100%; border-radius: 4px; background: var(--primaria); }
+
+  .colunas { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 900px) { .colunas { grid-template-columns: 1fr; } }
+
+  /* Formulário */
+  form.novo { display: grid; grid-template-columns: 110px 1fr 120px 150px 130px auto; gap: 8px; margin-bottom: 16px; }
+  @media (max-width: 900px) { form.novo { grid-template-columns: 1fr 1fr; } }
+  input, select {
+    background: var(--bg); color: var(--texto); border: 1px solid var(--borda);
+    border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid var(--primaria); border-color: transparent; }
+
+  /* Lista */
+  .filtros { display: flex; gap: 6px; margin-bottom: 10px; }
+  .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 10px 6px; border-top: 1px solid var(--borda); }
+  td.v { text-align: right; font-weight: 600; white-space: nowrap; }
+  td.d { color: var(--texto-2); font-size: 13px; white-space: nowrap; width: 60px; }
+  .tag { font-size: 12px; color: var(--texto-2); }
+  .acoes button { background: none; border: 0; cursor: pointer; opacity: .4; font-size: 15px; }
+  tr:hover .acoes button { opacity: 1; }
+  .pendente td { opacity: .55; }
+
+  /* Gastos por categoria */
+  .cat { margin-bottom: 12px; position: relative; }
+  .cat .linha { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .cat .linha b { font-weight: 600; }
+  .cat .trilho { height: 10px; background: var(--borda); border-radius: 4px; }
+  .cat .preench { height: 100%; border-radius: 4px; background: var(--primaria); }
+  .cat .preench.estourou { background: var(--perigo); }
+  .cat .info { font-size: 12px; color: var(--texto-2); margin-top: 2px; }
+  .cat[data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; right: 0; top: -30px;
+    background: var(--texto); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 2;
+  }
+  .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .link-btn { background: none; border: 0; color: var(--primaria); cursor: pointer; font: inherit; font-size: 13px; }
+
+  .fatura-card { cursor: pointer; transition: border-color .15s; }
+  .fatura-card:hover { border-color: var(--primaria); }
+  #fatItens select { padding: 4px 6px; font-size: 13px; }
+  .cartoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; }
+  .cartao-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; min-width: 120px;
+    background: var(--bg); border: 1px solid var(--borda); border-radius: 10px; color: var(--texto); cursor: pointer; font: inherit; text-align: left; }
+  .cartao-chip span { font-size: 12px; color: var(--texto-2); }
+  .cartao-chip b { font-size: 15px; }
+  .cartao-chip small { font-size: 11px; color: var(--texto-2); }
+  .cartao-chip.ativo { border-color: var(--primaria); box-shadow: 0 0 0 1px var(--primaria) inset; }
+
+  /* Sub-abas Pessoal / Família */
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba:hover { color: var(--texto); }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+
+  /* Despesas fixas */
+  .fx-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
+  .fx-pago { width: 18px; height: 18px; cursor: pointer; accent-color: var(--sucesso); }
+  .fx-pago:disabled { cursor: not-allowed; opacity: .35; }
+  .fx-lin.pago .fx-nome { text-decoration: line-through; color: var(--texto-2); }
+  .fx-lin.pago input[type=number] { color: var(--texto-2); }
+  .fx-lin { display: grid; grid-template-columns: 22px 1fr 120px 24px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--borda); }
+  .fx-lin input { text-align: right; padding: 6px 8px; }
+  .obj-lin .trilho { background: var(--borda); border-radius: 4px; overflow: hidden; }
+  .obj-lin .preench { height: 100%; background: var(--primaria); border-radius: 4px; }
+  .fx-del { background: none; border: 0; color: var(--texto-2); cursor: pointer; opacity: 0; }
+  .fx-lin:hover .fx-del { opacity: 1; }
+  .fx-total { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 14px; color: var(--texto-2); }
+  .fx-total b { color: var(--texto); font-size: 16px; }
+
+  /* Modal de orçamento */
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 22px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+
+  /* Resumo em uma linha: cards "mini" menores, Saldo e Orçamento maiores */
+  .resumo { display: flex; gap: 10px; }
+  .resumo > .card { flex: 1.25; padding: 12px 14px; min-width: 0; }
+  .resumo > .card.mini { flex: .85; }
+  .resumo .card h3 { font-size: 11px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .resumo .card .valor { font-size: 20px; white-space: nowrap; }
+  .resumo .card.mini .valor { font-size: 16px; }
+  .resumo .card .nota { font-size: 11.5px; line-height: 1.35; }
+  .resumo .card.mini .nota { font-size: 11px; }
+  .resumo .btn#btnImportarFatura { margin-top: 6px !important; padding: 3px 8px !important; font-size: 11.5px !important; }
+  @media (max-width: 1000px) { .resumo { flex-wrap: wrap; } .resumo > .card, .resumo > .card.mini { flex: 1 1 30%; } }
+  @media (max-width: 600px) { .resumo > .card, .resumo > .card.mini { flex: 1 1 45%; } }
+
+  dialog .lin { display: grid; grid-template-columns: 1fr 130px; gap: 10px; align-items: center; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+
+  <div class="abas" id="abas"></div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">💰 Finanças</div>
+      <div class="subtitulo" style="margin:0" id="subtituloConta"></div>
+    </div>
+    <div class="mes">
+      <button class="btn secundario" id="ant">‹</button>
+      <span id="rotuloMes"></span>
+      <button class="btn secundario" id="prox">›</button>
+    </div>
+  </div>
+
+  <!-- Resumo -->
+  <div class="resumo">
+    <div class="card mini" id="cardAnterior" style="display:none"><h3>Saldo do mês anterior</h3><div class="valor" id="saldoAnt">—</div><div class="nota">sobra acumulada até o mês passado</div></div>
+    <div class="card mini"><h3>Receitas</h3><div class="valor verde" id="totRec">—</div><div class="nota" id="notaRec"></div></div>
+    <div class="card mini"><h3>Despesas</h3><div class="valor vermelho" id="totDesp">—</div><div class="nota" id="notaDesp"></div></div>
+    <div class="card"><h3 id="tituloSaldo">Saldo do mês</h3><div class="valor" id="saldo">—</div><div class="nota" id="notaSaldo"></div></div>
+    <div class="card mini fatura-card" id="cardFatura">
+      <h3>💳 Fatura do cartão</h3>
+      <div class="valor vermelho" id="totFatura">—</div>
+      <div class="nota" id="notaFatura"></div>
+      <button class="btn secundario" id="btnImportarFatura" style="margin-top:10px;padding:6px 12px;font-size:13px">⬆ Importar fatura</button>
+      <input type="file" id="arqFatura" accept=".csv,.ofx,.txt" hidden>
+    </div>
+    <div class="card"><h3>Orçamento usado</h3><div class="valor" id="orcPct">—</div><div class="barra-prog"><div id="orcBarra" style="width:0"></div></div><div class="nota" id="notaOrc"></div></div>
+  </div>
+
+  <!-- Receitas fixas -->
+  <div class="card" style="margin-top:16px">
+    <h2>💵 Receitas fixas do mês
+      <span style="display:flex;gap:14px">
+        <button class="link-btn" id="copiarAnt">Copiar valores do mês anterior</button>
+        <button class="link-btn" id="novaRecFixa">+ Nova receita fixa</button>
+      </span>
+    </h2>
+    <div class="fx-grade" id="listaRecFixas"></div>
+    <div class="fx-total"><span>Total receitas fixas: <b id="totRecFixas" class="verde">—</b></span></div>
+  </div>
+
+  <!-- Despesas fixas -->
+  <div class="card" style="margin-top:16px">
+    <h2>📌 Despesas fixas do mês
+      <button class="link-btn" id="novaFixa">+ Nova despesa fixa</button>
+    </h2>
+    <div class="fx-grade" id="listaFixas"></div>
+    <div class="fx-total">
+      <span>Total fixas: <b id="totFixas">—</b></span>
+      <span id="statusPago"></span>
+      <span>Disponível para gastos (receitas − fixas): <b id="dispGastos">—</b></span>
+    </div>
+  </div>
+
+  <!-- Aportes para objetivos (só na aba Pessoal) -->
+  <div class="card" id="cardObjetivos" style="margin-top:16px;display:none">
+    <h2>🎯 Guardar para meus objetivos
+      <a class="link-btn" href="objetivos-financeiros.html" style="text-decoration:none">Gerenciar objetivos →</a>
+    </h2>
+    <div class="fx-grade" id="listaObjetivos"></div>
+    <div class="fx-total"><span>Total guardado para objetivos neste mês: <b id="totObjMes">—</b></span></div>
+  </div>
+
+  <div class="colunas">
+    <!-- Lançamentos -->
+    <div class="card">
+      <h2>Lançamentos</h2>
+      <form class="novo" id="form">
+        <select id="fTipo"><option value="despesa">Despesa</option><option value="receita">Receita</option></select>
+        <input id="fDesc" placeholder="Descrição" required>
+        <input id="fValor" type="number" step="0.01" min="0.01" placeholder="Valor" required>
+        <select id="fCat"></select>
+        <input id="fData" type="date" required>
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+      <div class="filtros" id="filtros">
+        <button class="chip ativo" data-f="todos">Todos</button>
+        <button class="chip" data-f="receita">Receitas</button>
+        <button class="chip" data-f="despesa">Despesas</button>
+      </div>
+      <table><tbody id="lista"></tbody></table>
+      <div class="vazio" id="vazio" style="display:none;padding:28px">Nenhum lançamento neste mês.</div>
+    </div>
+
+    <!-- Gastos por categoria -->
+    <div class="card">
+      <h2>Gastos por categoria <button class="link-btn" id="abrirOrc">Definir orçamento</button></h2>
+      <div id="cats"></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgFatura" style="width:min(720px,94vw)">
+  <h2 style="font-size:17px;margin-bottom:4px;display:flex;justify-content:space-between">
+    <span>💳 Fatura de <span id="fatMes" style="text-transform:capitalize"></span></span>
+    <b class="vermelho" id="fatTotal"></b>
+  </h2>
+  <div class="cartoes" id="fatCartoes"></div>
+  <p class="nota" style="margin-bottom:12px" id="fatInfo"></p>
+  <div id="fatCats"></div>
+  <details style="margin-top:16px">
+    <summary style="cursor:pointer;color:var(--primaria)">Ver todos os gastos (corrigir categorias)</summary>
+    <div style="max-height:320px;overflow:auto;margin-top:8px"><table><tbody id="fatItens"></tbody></table></div>
+  </details>
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:18px">
+    <button class="btn secundario" id="fatExcluir" style="color:var(--perigo)">Excluir fatura</button>
+    <span style="display:flex;gap:8px">
+      <button class="btn secundario" id="fatReimportar">⟳ Reimportar este cartão</button>
+      <button class="btn secundario" id="fatImportar">⬆ Importar outro cartão</button>
+      <button class="btn" id="fatFechar">Fechar</button>
+    </span>
+  </div>
+</dialog>
+
+<dialog id="dlgCartao">
+  <h2 style="font-size:17px;margin-bottom:6px">💳 De qual cartão é esta fatura?</h2>
+  <p class="nota" id="cInfo" style="margin-bottom:14px"></p>
+  <input id="cNome" list="listaNomesCartao" placeholder="Ex.: Nubank, Itaú, Porto">
+  <datalist id="listaNomesCartao"></datalist>
+  <p class="nota" style="margin-top:8px">Se o cartão já tiver fatura neste mês, você poderá substituí-la.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+    <button class="btn secundario" id="cCancelar">Cancelar</button>
+    <button class="btn" id="cConfirmar">Importar</button>
+  </div>
+</dialog>
+
+<dialog id="dlgOrc">
+  <h2 style="font-size:17px;margin-bottom:6px">Orçamento mensal por categoria</h2>
+  <p class="nota" style="margin-bottom:14px">Deixe em branco para não limitar. Vale para todos os meses.</p>
+  <div id="orcCampos"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+    <button class="btn secundario" id="cancOrc">Cancelar</button>
+    <button class="btn" id="salvarOrc">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+const CATEGORIAS = {
+  despesa: ["Cartão de crédito", "Moradia", "Contas da casa", "Alimentação", "Transporte", "Saúde", "Educação", "Seguros", "Empréstimos", "Investimentos", "Lazer", "Assinaturas", "Compras", "Outros"],
+  receita: ["Salário", "Freelance", "Investimentos", "Outros"],
+};
+
+// Estrutura salva: { lancamentos: [{id,tipo,descricao,valor,categoria,data}], orcamento: {categoria: valor} }
+// Sub-abas: cada conta tem seus próprios dados
+const CONTAS = {
+  pessoal: { chave: "financas",         nome: "👤 Pessoal", sub: "Suas receitas, despesas e orçamento do mês" },
+  familia: { chave: "financas-familia", nome: "👨‍👩‍👧 Família", sub: "Receitas, despesas e orçamento da família" },
+};
+const contaId = new URLSearchParams(location.search).get("conta") === "familia" ? "familia" : "pessoal";
+const CONTA = CONTAS[contaId];
+abas.innerHTML = Object.entries(CONTAS).map(([id, c]) =>
+  `<a class="aba ${id === contaId ? "ativa" : ""}" href="?conta=${id}">${c.nome}</a>`).join("")
+  + `<a class="aba" href="objetivos-financeiros.html">🎯 Objetivos</a>`;
+subtituloConta.textContent = CONTA.sub;
+
+let db = Store.get(CONTA.chave, { lancamentos: [], orcamento: {} });
+const salvar = () => Store.set(CONTA.chave, db);
+
+if (!db.fixas && contaId === "familia") {
+  db.fixas = [{ id: "fxRendaFam", descricao: "Renda da família", categoria: "Salário", tipo: "receita" }];
+  salvar();
+}
+
+// Despesas fixas: modelo que se repete todo mês (só o valor muda)
+if (!db.fixas) {
+  db.fixas = [
+    ["ALUGUEL", "Moradia"], ["ENERGIA", "Contas da casa"], ["INTERNET", "Contas da casa"],
+    ["ÁGUA", "Contas da casa"], ["FIES", "Educação"], ["VIVO", "Contas da casa"],
+    ["SEGURO no cartão Porto", "Seguros"], ["EMPRÉSTIMO SEGU EMPRE", "Empréstimos"],
+    ["SEGURO EMP (deixar inv)", "Seguros"], ["Empréstimo MÚTUA", "Empréstimos"],
+    ["Investimentos", "Investimentos"], ["Aposentadoria (manter)", "Investimentos"],
+    ["Reserva (até R$ 5.000,00)", "Investimentos"],
+  ].map(([descricao, categoria], i) => ({ id: "fx" + i, descricao, categoria }));
+  salvar();
+}
+// "Faltou do mês passado" saiu: o saldo do mês anterior já faz essa conta
+{
+  const velha = db.fixas.find(f => f.descricao === "Faltou do mês passado");
+  if (velha) {
+    db.fixas = db.fixas.filter(f => f !== velha);
+    db.lancamentos = db.lancamentos.filter(l => l.fixaId !== velha.id); // evita desconto em dobro
+    salvar();
+  }
+}
+
+// Receita fixa: salário (adicionada também a dados já existentes)
+if (contaId === "pessoal" && !db.fixas.some(f => f.tipo === "receita")) {
+  db.fixas.unshift({ id: "fxSalario", descricao: "SALÁRIO", categoria: "Salário", tipo: "receita" });
+  salvar();
+}
+const mesKey = () => chaveMes(mesAtual);
+const lancFixa = (fxId, mes = mesKey()) => db.lancamentos.find(l => l.fixaId === fxId && l.data.slice(0, 7) === mes);
+
+function definirFixa(fxId, valor, mes = mesKey()) {
+  const fx = db.fixas.find(f => f.id === fxId);
+  const existente = lancFixa(fxId, mes);
+  if (!(valor > 0)) { db.lancamentos = db.lancamentos.filter(l => l !== existente); return; }
+  if (existente) { existente.valor = valor; existente.descricao = fx.descricao; existente.categoria = fx.categoria; }
+  else db.lancamentos.push({ id: "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    tipo: fx.tipo || "despesa", descricao: fx.descricao, valor, categoria: fx.categoria, data: mes + "-01", fixaId: fxId });
+}
+
+function renderFixas() {
+  let total = 0, totalRec = 0;
+  const linha = fx => {
+    const l = lancFixa(fx.id);
+    const ehDesp = fx.tipo !== "receita";
+    const marca = ehDesp
+      ? `<input type="checkbox" class="fx-pago" data-pago="${fx.id}" ${l && l.pago ? "checked" : ""} ${l ? "" : "disabled"} title="${l ? "Marcar como pago" : "Preencha o valor primeiro"}">`
+      : "<span></span>";
+    return `<div class="fx-lin ${ehDesp && l && l.pago ? "pago" : ""}">
+      ${marca}
+      <div><div class="fx-nome">${esc(fx.descricao)}</div><div class="tag">${fx.categoria}${ehDesp && l && l.pago ? " · ✔ pago" : ""}</div></div>
+      <input type="number" min="0" step="0.01" placeholder="R$ 0,00" value="${l ? l.valor : ""}" data-fx="${fx.id}">
+      <button class="fx-del" title="Remover do modelo" onclick="removerFixa('${fx.id}')">✕</button>
+    </div>`;
+  };
+  const recs = db.fixas.filter(f => f.tipo === "receita");
+  const desps = db.fixas.filter(f => f.tipo !== "receita");
+  recs.forEach(f => { const l = lancFixa(f.id); if (l) totalRec += l.valor; });
+  desps.forEach(f => { const l = lancFixa(f.id); if (l) total += l.valor; });
+  listaRecFixas.innerHTML = recs.map(linha).join("") || `<div class="nota">Nenhuma receita fixa.</div>`;
+  listaFixas.innerHTML = desps.map(linha).join("");
+  totRecFixas.textContent = brl(totalRec);
+  const rec = doMes().filter(l => l.tipo === "receita").reduce((s, l) => s + l.valor, 0)
+    + saldoAnteriorDe(chaveMes(mesAtual));
+  totFixas.textContent = brl(total);
+  const pendentes = desps.map(f => lancFixa(f.id)).filter(l => l && !l.pago);
+  const pagas = desps.map(f => lancFixa(f.id)).filter(l => l && l.pago);
+  statusPago.innerHTML = pendentes.length
+    ? `⏳ Falta pagar: <b class="vermelho">${brl(pendentes.reduce((s, l) => s + l.valor, 0))}</b> (${pendentes.length}) · ✔ Pago: <b class="verde">${brl(pagas.reduce((s, l) => s + l.valor, 0))}</b> (${pagas.length})`
+    : pagas.length ? `✅ <b class="verde">Todas as fixas do mês pagas!</b>` : "";
+  dispGastos.textContent = brl(rec - total);
+  dispGastos.className = rec - total >= 0 ? "verde" : "vermelho";
+}
+
+function removerFixa(id) {
+  if (!confirm("Remover esta despesa do modelo fixo? (os valores já lançados nos meses anteriores continuam)")) return;
+  db.fixas = db.fixas.filter(f => f.id !== id);
+  const l = lancFixa(id); if (l) db.lancamentos = db.lancamentos.filter(x => x !== l);
+  salvar(); render();
+}
+
+const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const hoje = new Date();
+let mesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+let filtro = "todos";
+
+const chaveMes = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // "2026-12"
+const doMes = () => db.lancamentos.filter(l => l.data.slice(0, 7) === chaveMes(mesAtual));
+
+function preencherCategorias() {
+  fCat.innerHTML = CATEGORIAS[fTipo.value].map(c => `<option>${c}</option>`).join("");
+}
+
+function render() {
+  rotuloMes.textContent = mesAtual.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const itens = doMes();
+  const rec = itens.filter(l => l.tipo === "receita").reduce((s, l) => s + l.valor, 0);
+  const desp = itens.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.valor, 0);
+  // Família: soma tudo o que sobrou (ou faltou) em todos os meses anteriores
+  const anterior = saldoAnteriorDe(chaveMes(mesAtual));
+  const saldoV = anterior + rec - desp;
+  {
+    cardAnterior.style.display = "";
+    saldoAnt.textContent = brl(anterior);
+    saldoAnt.className = "valor " + (anterior >= 0 ? "verde" : "vermelho");
+    tituloSaldo.textContent = "Saldo final do mês";
+  }
+
+  totRec.textContent = brl(rec);
+  totDesp.textContent = brl(desp);
+  saldo.textContent = brl(saldoV);
+  saldo.className = "valor " + (saldoV >= 0 ? "verde" : "vermelho");
+  notaRec.textContent = `${itens.filter(l => l.tipo === "receita").length} lançamento(s)`;
+  notaDesp.textContent = `${itens.filter(l => l.tipo === "despesa").length} lançamento(s)`;
+  notaSaldo.textContent = `anterior ${brl(anterior)} + receitas − despesas`;
+
+  // Orçamento
+  const orcTotal = Object.values(db.orcamento).reduce((s, v) => s + v, 0);
+  if (orcTotal > 0) {
+    const pct = Math.round((desp / orcTotal) * 100);
+    orcPct.textContent = pct + "%";
+    orcBarra.style.width = Math.min(pct, 100) + "%";
+    orcBarra.style.background = pct > 100 ? "var(--perigo)" : pct > 85 ? "var(--alerta)" : "var(--primaria)";
+    notaOrc.textContent = `${brl(desp)} de ${brl(orcTotal)}`;
+  } else {
+    orcPct.textContent = "—"; orcBarra.style.width = 0; notaOrc.textContent = "Nenhum orçamento definido";
+  }
+
+  renderFixas();
+  renderFatura();
+  renderObjetivos();
+
+  // Lista
+  const visiveis = itens.filter(l => filtro === "todos" || l.tipo === filtro).sort((a, b) => b.data.localeCompare(a.data));
+  vazio.style.display = visiveis.length ? "none" : "block";
+  lista.innerHTML = visiveis.map(l => `
+    <tr>
+      <td class="d">${l.data.slice(8, 10)}/${l.data.slice(5, 7)}</td>
+      <td>${esc(l.descricao)}<div class="tag">${l.categoria}${l.fixaId ? " · 📌 fixa" : ""}</div></td>
+      <td class="v ${l.tipo === "receita" ? "verde" : "vermelho"}">${l.tipo === "receita" ? "+" : "−"} ${brl(l.valor)}</td>
+      <td class="acoes" style="width:30px"><button title="Excluir" onclick="excluir('${l.id}')">🗑️</button></td>
+    </tr>`).join("");
+
+  // Categorias (barras horizontais, uma série)
+  const porCat = {};
+  itens.filter(l => l.tipo === "despesa").forEach(l => porCat[l.categoria] = (porCat[l.categoria] || 0) + l.valor);
+  const linhas = CATEGORIAS.despesa
+    .map(c => ({ c, v: porCat[c] || 0, o: db.orcamento[c] || 0 }))
+    .filter(x => x.v > 0 || x.o > 0)
+    .sort((a, b) => b.v - a.v);
+  const max = Math.max(...linhas.map(x => Math.max(x.v, x.o)), 1);
+  cats.innerHTML = linhas.length ? linhas.map(x => {
+    const ref = x.o || max;
+    const largura = Math.min((x.v / ref) * 100, 100);
+    const estourou = x.o && x.v > x.o;
+    const pctDesp = desp ? Math.round((x.v / desp) * 100) : 0;
+    return `<div class="cat" data-tip="${pctDesp}% das despesas do mês">
+      <div class="linha"><span>${x.c}</span><b>${brl(x.v)}</b></div>
+      <div class="trilho"><div class="preench ${estourou ? "estourou" : ""}" style="width:${largura}%"></div></div>
+      ${x.o ? `<div class="info">${estourou ? "⚠️ Estourou " + brl(x.v - x.o) : "Restam " + brl(x.o - x.v)} · orçamento ${brl(x.o)}</div>` : ""}
+    </div>`;
+  }).join("") : `<div class="vazio" style="padding:28px">Sem despesas neste mês.</div>`;
+}
+
+/* ================= FATURA DO CARTÃO =================
+   db.faturas = { "2026-12": { arquivo, itens: [{data, descricao, valor, categoria}] } }
+   O total vira um lançamento de despesa "Fatura do cartão" no mês. */
+if (!db.faturas) db.faturas = {};
+
+const REGRAS = [
+  ["Alimentação", /ifood|rappi|mercado|supermerc|padaria|restaurante|lanche|burger|pizza|carrefour|assai|atacad|pao de acucar|açougue|acougue|hortifruti|bar |cafe|café|mcdonald|subway|outback/i],
+  ["Transporte", /uber|99app|99 |posto|combust|shell|ipiranga|petrobras|estaciona|sem parar|conectcar|pedagio|pedágio|veloe|cabify|metro|metrô/i],
+  ["Saúde", /farm|drog|raia|pacheco|panvel|clinica|clínica|hospital|laborat|odonto|médic|medic|unimed|amil/i],
+  ["Assinaturas", /netflix|spotify|amazon prime|prime video|disney|hbo|max\.com|youtube|apple\.com|icloud|google|deezer|globoplay|paramount|chatgpt|openai|microsoft/i],
+  ["Educação", /escola|curso|udemy|alura|livraria|faculdade|coursera/i],
+  ["Lazer", /cinema|ingresso|sympla|steam|playstation|xbox|viagem|hotel|airbnb|booking|decolar|latam|gol |azul /i],
+  ["Contas da casa", /vivo|claro|tim |oi |enel|light|sabesp|copel|cemig|net |sky /i],
+  ["Compras", /amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|americanas|shein|aliexpress|renner|riachuelo|c&a|zara|centauro|netshoes/i],
+];
+const categorizar = d => (REGRAS.find(([, r]) => r.test(d)) || ["Outros"])[0];
+
+function numBR(s) {
+  s = String(s).replace(/[R$\s]/g, "");
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else s = s.replace(/,/g, "");
+  return parseFloat(s);
+}
+function dataISO(s) {
+  s = String(s).trim();
+  let m = s.match(/^(\d{4})-?(\d{2})-?(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (m) { const a = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : mesAtual.getFullYear(); return `${a}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  return "";
+}
+
+function lerOFX(txt) {
+  return [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?:<\/STMTTRN>|(?=<STMTTRN>)|<\/BANKTRANLIST>)/gi)].map(([, b]) => {
+    const tag = t => (b.match(new RegExp(`<${t}>([^<\\r\\n]*)`, "i")) || [])[1] || "";
+    return { data: dataISO(tag("DTPOSTED")), descricao: (tag("MEMO") || tag("NAME")).trim(), valor: -numBR(tag("TRNAMT")) };
+  });
+}
+
+function lerCSV(txt) {
+  const linhas = txt.split(/\r?\n/).filter(l => l.trim());
+  const sep = (linhas[0].match(/;/g) || []).length >= (linhas[0].match(/,/g) || []).length ? ";" : ",";
+  const dividir = l => (l.match(new RegExp(`("([^"]|"")*"|[^${sep}]*)(${sep}|$)`, "g")) || [])
+    .map(c => c.replace(new RegExp(`${sep}$`), "").replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+  const cab = dividir(linhas[0]).map(c => c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+  const achar = re => cab.findIndex(c => re.test(c));
+  let iData = achar(/^data|date/), iDesc = achar(/descri|lancamento|estabelecimento|historico|title|titulo|loja/), iVal = achar(/valor|amount|quantia/);
+  let corpo = linhas.slice(1);
+  if (iData < 0 || iVal < 0) { iData = 0; iDesc = 1; iVal = cab.length - 1; corpo = linhas; } // sem cabeçalho
+  if (iDesc < 0) iDesc = [0, 1, 2].find(i => i !== iData && i !== iVal);
+  return corpo.map(l => { const c = dividir(l); return { data: dataISO(c[iData]), descricao: c[iDesc] || "", valor: numBR(c[iVal]) }; });
+}
+
+function importarFatura(nome, txt) {
+  let itens = /<OFX>|<STMTTRN>/i.test(txt) ? lerOFX(txt) : lerCSV(txt);
+  itens = itens.filter(i => i.data && !isNaN(i.valor) && i.valor !== 0)
+    .filter(i => !/pagamento (efetuado|recebido|de fatura)|pagto|pag fatura|pagamento fatura/i.test(i.descricao));
+  // Se a maioria vier negativa, o banco usa sinal invertido
+  if (itens.filter(i => i.valor < 0).length > itens.length / 2) itens.forEach(i => i.valor = -i.valor);
+  if (!itens.length) throw new Error("Não encontrei gastos no arquivo. Use o CSV ou OFX exportado pelo app/site do banco.");
+  itens.forEach(i => i.categoria = categorizar(i.descricao));
+
+  // Antes de salvar, pergunta de qual cartão é
+  importacaoPendente = { nome, itens };
+  const conhecidos = db.nomesCartoes || [];
+  listaNomesCartao.innerHTML = conhecidos.map(n => `<option value="${esc(n)}">`).join("");
+  cNome.value = conhecidos[0] || "";
+  cInfo.textContent = `${itens.length} gastos · total ${brl(itens.reduce((s, i) => s + i.valor, 0))} · arquivo: ${nome}`;
+  dlgCartao.showModal(); cNome.focus(); cNome.select();
+}
+
+/* Estrutura por mês: db.faturas["2026-12"] = { cartoes: [{ id, nome, arquivo, assinatura, itens }] } */
+let importacaoPendente = null, filtroCartao = "todos";
+const assinatura = itens => itens.map(i => `${i.data}|${i.descricao}|${i.valor}`).sort().join("¦");
+const cartoesDoMes = (mes = mesKey()) => {
+  const f = db.faturas[mes];
+  if (f && f.itens && !f.cartoes) { db.faturas[mes] = { cartoes: [{ id: "c1", nome: "Cartão", arquivo: f.arquivo, assinatura: assinatura(f.itens), itens: f.itens }] }; sincronizarFatura(mes); salvar(); } // formato antigo
+  return db.faturas[mes] ? db.faturas[mes].cartoes : [];
+};
+const totalItens = itens => itens.reduce((s, i) => s + i.valor, 0);
+
+cConfirmar.onclick = () => {
+  const nome = cNome.value.trim();
+  if (!nome) return alert("Informe o nome do cartão.");
+  const { nome: arquivo, itens } = importacaoPendente;
+  const mes = mesKey();
+  const cartoes = cartoesDoMes(mes);
+  const sig = assinatura(itens);
+
+  const duplicada = cartoes.find(c => c.assinatura === sig);
+  if (duplicada && !confirm(`⚠️ Esta fatura parece já ter sido importada (cartão "${duplicada.nome}").\n\nImportar mesmo assim?`)) return;
+
+  const mesmo = cartoes.find(c => c.nome.toLowerCase() === nome.toLowerCase());
+  if (mesmo) {
+    if (!confirm(`O cartão "${mesmo.nome}" já tem fatura em ${rotuloMes.textContent}.\n\nSubstituir pela nova? (os outros cartões não são alterados)`)) return;
+    Object.assign(mesmo, { arquivo, assinatura: sig, itens });
+  } else {
+    if (!db.faturas[mes]) db.faturas[mes] = { cartoes: [] };
+    db.faturas[mes].cartoes.push({ id: "c" + Date.now().toString(36), nome, arquivo, assinatura: sig, itens });
+  }
+  db.nomesCartoes = [nome, ...(db.nomesCartoes || []).filter(n => n.toLowerCase() !== nome.toLowerCase())];
+  importacaoPendente = null;
+  dlgCartao.close();
+  sincronizarFatura(mes);
+  salvar(); render(); filtroCartao = "todos"; abrirFatura();
+};
+cCancelar.onclick = () => { importacaoPendente = null; dlgCartao.close(); };
+
+function sincronizarFatura(mes) {
+  const cartoes = cartoesDoMes(mes);
+  if (!cartoes.length) delete db.faturas[mes];
+  db.lancamentos = db.lancamentos.filter(l => !(l.faturaMes === mes));
+  // Um lançamento por cartão, para aparecer separado na lista
+  cartoes.forEach(c => db.lancamentos.push({ id: `fat${mes}-${c.id}`, tipo: "despesa", descricao: `💳 Fatura ${c.nome}`,
+    valor: Math.round(totalItens(c.itens) * 100) / 100, categoria: "Cartão de crédito", data: mes + "-01", faturaMes: mes, cartaoId: c.id }));
+}
+
+function renderFatura() {
+  const cartoes = cartoesDoMes();
+  if (cartoes.length) {
+    totFatura.textContent = brl(cartoes.reduce((s, c) => s + totalItens(c.itens), 0));
+    notaFatura.textContent = cartoes.length === 1 ? `${cartoes[0].nome} · clique para detalhes` : `${cartoes.length} cartões · clique para detalhes`;
+    btnImportarFatura.textContent = "⬆ Importar outra";
+  } else {
+    totFatura.textContent = "—"; notaFatura.textContent = "Nenhuma fatura neste mês"; btnImportarFatura.textContent = "⬆ Importar fatura";
+  }
+}
+
+function abrirFatura() {
+  const cartoes = cartoesDoMes(); if (!cartoes.length) { dlgFatura.close(); return; }
+  if (filtroCartao !== "todos" && !cartoes.find(c => c.id === filtroCartao)) filtroCartao = "todos";
+  const totalGeral = cartoes.reduce((s, c) => s + totalItens(c.itens), 0);
+  fatMes.textContent = rotuloMes.textContent;
+  fatTotal.textContent = brl(totalGeral);
+
+  // Totais por cartão (clicáveis = filtro)
+  fatCartoes.innerHTML = `<button class="cartao-chip ${filtroCartao === "todos" ? "ativo" : ""}" data-c="todos"><span>Todos</span><b>${brl(totalGeral)}</b></button>`
+    + cartoes.map(c => `<button class="cartao-chip ${filtroCartao === c.id ? "ativo" : ""}" data-c="${c.id}">
+        <span>💳 ${esc(c.nome)}</span><b>${brl(totalItens(c.itens))}</b><small>${c.itens.length} gastos</small></button>`).join("");
+
+  const sel = filtroCartao === "todos" ? cartoes : cartoes.filter(c => c.id === filtroCartao);
+  const itens = sel.flatMap(c => c.itens.map((i, n) => ({ ...i, cartao: c, n })));
+  const total = totalItens(itens);
+  fatInfo.textContent = filtroCartao === "todos"
+    ? `${itens.length} gastos em ${cartoes.length} cartão(ões)`
+    : `${itens.length} gastos · arquivo: ${sel[0].arquivo}`;
+
+  const porCat = {};
+  itens.forEach(i => porCat[i.categoria] = (porCat[i.categoria] || 0) + i.valor);
+  const lst = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(...lst.map(x => x[1]), 1);
+  fatCats.innerHTML = lst.map(([c, v]) => `
+    <div class="cat" data-tip="${itens.filter(i => i.categoria === c).length} gasto(s)">
+      <div class="linha"><span>${c}</span><b>${brl(v)} <span class="tag">· ${total ? Math.round(v / total * 100) : 0}%</span></b></div>
+      <div class="trilho"><div class="preench" style="width:${Math.max(v / max * 100, 0)}%"></div></div>
+    </div>`).join("");
+
+  const opcoes = CATEGORIAS.despesa.filter(c => c !== "Cartão de crédito");
+  fatItens.innerHTML = itens.sort((a, b) => a.data.localeCompare(b.data)).map(i => `
+    <tr>
+      <td class="d">${i.data.slice(8, 10)}/${i.data.slice(5, 7)}</td>
+      <td>${esc(i.descricao)}${cartoes.length > 1 && filtroCartao === "todos" ? `<div class="tag">💳 ${esc(i.cartao.nome)}</div>` : ""}</td>
+      <td><select data-c="${i.cartao.id}" data-n="${i.n}">${opcoes.map(c => `<option ${c === i.categoria ? "selected" : ""}>${c}</option>`).join("")}</select></td>
+      <td class="v ${i.valor < 0 ? "verde" : ""}">${brl(i.valor)}</td>
+    </tr>`).join("");
+
+  fatExcluir.textContent = filtroCartao === "todos" ? "Excluir todas as faturas do mês" : `Excluir fatura ${sel[0].nome}`;
+  fatReimportar.style.display = filtroCartao === "todos" ? "none" : "";
+  if (!dlgFatura.open) dlgFatura.showModal();
+}
+
+fatCartoes.onclick = e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  filtroCartao = b.dataset.c; abrirFatura();
+};
+cardFatura.onclick = e => { if (e.target !== btnImportarFatura) cartoesDoMes().length ? (filtroCartao = "todos", abrirFatura()) : arqFatura.click(); };
+btnImportarFatura.onclick = () => arqFatura.click();
+fatImportar.onclick = () => arqFatura.click();
+fatReimportar.onclick = () => {
+  const c = cartoesDoMes().find(x => x.id === filtroCartao);
+  if (c) { db.nomesCartoes = [c.nome, ...(db.nomesCartoes || []).filter(n => n !== c.nome)]; arqFatura.click(); }
+};
+arqFatura.onchange = async () => {
+  const arq = arqFatura.files[0]; if (!arq) return;
+  let txt = await arq.text();
+  if (txt.includes("\uFFFD")) txt = new TextDecoder("windows-1252").decode(await arq.arrayBuffer()); // acentos de bancos antigos
+  try { importarFatura(arq.name, txt); } catch (e) { alert(e.message); }
+  arqFatura.value = "";
+};
+fatItens.addEventListener("change", e => {
+  const c = cartoesDoMes().find(x => x.id === e.target.dataset.c);
+  const item = c.itens[e.target.dataset.n];
+  item.categoria = e.target.value;
+  // Aprende: aplica a mesma categoria a gastos com a mesma descrição (em todos os cartões do mês)
+  cartoesDoMes().forEach(x => x.itens.forEach(i => { if (i.descricao === item.descricao) i.categoria = item.categoria; }));
+  salvar(); abrirFatura();
+});
+fatFechar.onclick = () => dlgFatura.close();
+fatExcluir.onclick = () => {
+  const mes = mesKey();
+  if (filtroCartao === "todos") {
+    if (!confirm("Excluir TODAS as faturas importadas deste mês?")) return;
+    db.faturas[mes].cartoes = [];
+  } else {
+    const c = cartoesDoMes().find(x => x.id === filtroCartao);
+    if (!confirm(`Excluir a fatura do cartão "${c.nome}"?`)) return;
+    db.faturas[mes].cartoes = db.faturas[mes].cartoes.filter(x => x !== c);
+    filtroCartao = "todos";
+  }
+  sincronizarFatura(mes);
+  salvar(); render(); abrirFatura();
+};
+
+/* ================= APORTES PARA OBJETIVOS (aba Pessoal) =================
+   O valor digitado vira:
+   1) uma despesa do mês "🎯 Objetivo: X" (categoria Investimentos) — sai do saldo
+   2) um aporte no objetivo (Store "objetivos"), com id "fin-<mes>-<objetivo>" */
+const movId = (mes, objId) => `fin-${mes}-${objId}`;
+const lancObj = (objId, mes = mesKey()) => db.lancamentos.find(l => l.objetivoId === objId && l.data.slice(0, 7) === mes);
+
+function renderObjetivos() {
+  if (contaId !== "pessoal") return;
+  const objs = Store.get("objetivos", []);
+  cardObjetivos.style.display = "";
+  if (!objs.length) {
+    listaObjetivos.innerHTML = `<div class="nota">Nenhum objetivo cadastrado. <a href="objetivos-financeiros.html" style="color:var(--primaria)">Criar meu primeiro objetivo</a></div>`;
+    totObjMes.textContent = brl(0);
+    return;
+  }
+  let totMes = 0;
+  listaObjetivos.innerHTML = objs.map(o => {
+    const g = o.movimentos.reduce((s, m) => s + m.valor, 0);
+    const l = lancObj(o.id); if (l) totMes += l.valor;
+    const falta = Math.max(o.meta - g, 0);
+    const meses = o.prazo ? (() => { const [a, m] = o.prazo.split("-").map(Number); return (a - mesAtual.getFullYear()) * 12 + (m - 1 - mesAtual.getMonth()) + 1; })() : null;
+    // sugestão: o que faltava antes deste mês dividido pelos meses restantes
+    const sugestao = meses > 0 ? (falta + (l ? l.valor : 0)) / meses : 0;
+    const pct = Math.min(g / o.meta * 100, 100);
+    const feito = g >= o.meta && !l;
+    return `<div class="fx-lin obj-lin">
+      <span style="font-size:20px">${o.icone}</span>
+      <div>
+        <div>${esc(o.nome)}</div>
+        <div class="trilho" style="height:5px;margin:4px 0 2px"><div class="preench" style="width:${pct}%;${g >= o.meta ? "background:var(--sucesso)" : ""}"></div></div>
+        <div class="tag">${brl(g)} de ${brl(o.meta)}${feito ? " · 🎉 alcançado" : sugestao ? ` · sugerido ${brl(sugestao)}/mês` : ""}</div>
+      </div>
+      <input type="number" min="0" step="0.01" placeholder="${sugestao ? sugestao.toFixed(2) : "R$ 0,00"}" value="${l ? l.valor : ""}" data-obj="${o.id}" ${feito ? "disabled" : ""}>
+      <span></span>
+    </div>`;
+  }).join("");
+  totObjMes.textContent = brl(totMes);
+}
+
+function definirAporte(objId, valor) {
+  const mes = mesKey();
+  const objs = Store.get("objetivos", []);
+  const o = objs.find(x => x.id === objId); if (!o) return;
+  const id = movId(mes, objId);
+  // 1) objetivo
+  o.movimentos = o.movimentos.filter(m => m.id !== id);
+  if (valor > 0) o.movimentos.push({ id, data: mes + "-01", valor, obs: "Aporte pelo Finanças (" + rotuloMes.textContent + ")" });
+  Store.set("objetivos", objs);
+  // 2) lançamento de despesa no mês
+  db.lancamentos = db.lancamentos.filter(l => !(l.objetivoId === objId && l.data.slice(0, 7) === mes));
+  if (valor > 0) db.lancamentos.push({ id: "obj" + id, tipo: "despesa", descricao: `🎯 Objetivo: ${o.nome}`, valor,
+    categoria: "Investimentos", data: mes + "-01", objetivoId: objId });
+}
+
+listaObjetivos.addEventListener("change", e => {
+  if (!e.target.dataset.obj) return;
+  definirAporte(e.target.dataset.obj, parseFloat(e.target.value));
+  salvar(); render();
+});
+
+function saldoAnteriorDe(mes) {
+  return db.lancamentos.filter(l => l.data.slice(0, 7) < mes)
+    .reduce((s, l) => s + (l.tipo === "receita" ? l.valor : -l.valor), 0);
+}
+
+function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function excluir(id) {
+  if (!confirm("Excluir este lançamento?")) return;
+  const alvo = db.lancamentos.find(l => l.id === id);
+  if (alvo && alvo.objetivoId) { definirAporte(alvo.objetivoId, 0); salvar(); render(); return; }
+  if (alvo && alvo.faturaMes) {
+    const f = db.faturas[alvo.faturaMes];
+    if (f && f.cartoes) f.cartoes = f.cartoes.filter(c => c.id !== alvo.cartaoId);
+    sincronizarFatura(alvo.faturaMes); salvar(); render(); return;
+  }
+  db.lancamentos = db.lancamentos.filter(l => l.id !== id);
+  salvar(); render();
+}
+
+form.onsubmit = e => {
+  e.preventDefault();
+  db.lancamentos.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    tipo: fTipo.value, descricao: fDesc.value.trim(), valor: parseFloat(fValor.value),
+    categoria: fCat.value, data: fData.value,
+  });
+  salvar();
+  // Vai para o mês do lançamento, se for outro
+  const [a, m] = fData.value.split("-").map(Number);
+  mesAtual = new Date(a, m - 1, 1);
+  fDesc.value = ""; fValor.value = ""; fDesc.focus();
+  render();
+};
+
+fTipo.onchange = preencherCategorias;
+ant.onclick = () => { mesAtual.setMonth(mesAtual.getMonth() - 1); render(); };
+prox.onclick = () => { mesAtual.setMonth(mesAtual.getMonth() + 1); render(); };
+filtros.onclick = e => {
+  if (!e.target.dataset.f) return;
+  filtro = e.target.dataset.f;
+  filtros.querySelectorAll(".chip").forEach(c => c.classList.toggle("ativo", c === e.target));
+  render();
+};
+
+// Despesas fixas: salvar ao sair do campo / Enter
+[listaFixas, listaRecFixas].forEach(el => el.addEventListener("change", e => {
+  if (e.target.dataset.pago) {
+    const l = lancFixa(e.target.dataset.pago);
+    if (l) { l.pago = e.target.checked; salvar(); render(); }
+    return;
+  }
+  if (!e.target.dataset.fx) return;
+  definirFixa(e.target.dataset.fx, parseFloat(e.target.value));
+  salvar(); render();
+}));
+copiarAnt.onclick = () => {
+  const ant = new Date(mesAtual.getFullYear(), mesAtual.getMonth() - 1, 1);
+  let n = 0;
+  db.fixas.forEach(fx => {
+    const l = lancFixa(fx.id, chaveMes(ant));
+    if (l && !lancFixa(fx.id)) { definirFixa(fx.id, l.valor); n++; }
+  });
+  salvar(); render();
+  alert(n ? `${n} valor(es) copiado(s). Ajuste o que mudou.` : "Nada para copiar (mês anterior vazio ou campos já preenchidos).");
+};
+novaFixa.onclick = () => criarFixa("despesa");
+novaRecFixa.onclick = () => criarFixa("receita");
+function criarFixa(tipo) {
+  const descricao = prompt(`Nome da ${tipo} fixa:`); if (!descricao) return;
+  const categoria = prompt("Categoria:\n" + CATEGORIAS[tipo].join(", "), "Outros") || "Outros";
+  db.fixas.push({ id: "fx" + Date.now().toString(36), descricao: descricao.trim(), categoria, tipo });
+  salvar(); render();
+}
+
+// Orçamento
+abrirOrc.onclick = () => {
+  orcCampos.innerHTML = CATEGORIAS.despesa.map(c =>
+    `<div class="lin"><label>${c}</label><input type="number" min="0" step="10" data-c="${c}" value="${db.orcamento[c] || ""}" placeholder="R$"></div>`).join("");
+  dlgOrc.showModal();
+};
+cancOrc.onclick = () => dlgOrc.close();
+salvarOrc.onclick = () => {
+  db.orcamento = {};
+  orcCampos.querySelectorAll("input").forEach(i => { const v = parseFloat(i.value); if (v > 0) db.orcamento[i.dataset.c] = v; });
+  salvar(); dlgOrc.close(); render();
+};
+
+fData.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+preencherCategorias();
+render();
+</script>
+</body>
+</html>

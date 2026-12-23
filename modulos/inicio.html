@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Início</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .card.link { cursor: pointer; transition: transform .15s; }
+  .card.link:hover { transform: translateY(-2px); border-color: var(--primaria); }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="titulo" id="saudacao">Olá!</div>
+  <div class="subtitulo" id="data"></div>
+
+  <div class="grade">
+    <div class="card link" data-ir="financas"><h3>💰 Saldo do mês</h3><div class="valor" id="finSaldo">R$ 0,00</div><div class="nota" id="finNota">Nenhum lançamento ainda</div></div>
+    <div class="card link" data-ir="agenda"><h3>📅 Hoje</h3><div class="valor">0</div><div class="nota">compromissos</div></div>
+    <div class="card link" data-ir="carreira"><h3>🎯 Metas</h3><div class="valor">0 / 0</div><div class="nota">concluídas</div></div>
+    <div class="card link" data-ir="financas" data-arquivo="modulos/objetivos-financeiros.html">
+      <h3>🎯 Objetivos financeiros</h3>
+      <div class="valor" id="objPct">—</div>
+      <div style="height:8px;background:var(--borda);border-radius:4px;overflow:hidden;margin:8px 0 4px"><div id="objBarra" style="height:100%;width:0;background:var(--primaria);border-radius:4px"></div></div>
+      <div class="nota" id="objNota">Nenhum objetivo cadastrado</div>
+    </div>
+    <div class="card link" data-ir="projetos"><h3>🧩 Projetos</h3><div class="valor">0</div><div class="nota">tarefas em andamento</div></div>
+  </div>
+</div>
+<script>
+  const h = new Date().getHours();
+  saudacao.textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + ", Gabriel 👋";
+  data.textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  // Finanças: saldo do mês atual
+  const fin = Store.get("financas", { lancamentos: [] });
+  const d = new Date(), mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const doMes = fin.lancamentos.filter(l => l.data.slice(0, 7) === mes);
+  if (doMes.length) {
+    const rec = doMes.filter(l => l.tipo === "receita").reduce((s, l) => s + l.valor, 0);
+    const desp = doMes.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.valor, 0);
+    const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    finSaldo.textContent = brl(rec - desp);
+    finSaldo.style.color = rec - desp >= 0 ? "var(--sucesso)" : "var(--perigo)";
+    finNota.textContent = `${brl(rec)} entrou · ${brl(desp)} saiu`;
+  }
+
+  // Objetivos financeiros: progresso geral + o mais próximo de concluir
+  const objs = Store.get("objetivos", []);
+  if (objs.length) {
+    const brlO = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const g = o => o.movimentos.reduce((s, m) => s + m.valor, 0);
+    const meta = objs.reduce((s, o) => s + o.meta, 0), guard = objs.reduce((s, o) => s + Math.min(g(o), o.meta), 0);
+    const pct = Math.floor(guard / meta * 100);
+    objPct.textContent = pct + "%";
+    objBarra.style.width = Math.min(pct, 100) + "%";
+    const abertos = objs.filter(o => g(o) < o.meta).sort((a, b) => g(b) / b.meta - g(a) / a.meta);
+    objNota.textContent = abertos.length
+      ? `${brlO(guard)} de ${brlO(meta)} · próximo: ${abertos[0].icone} ${abertos[0].nome} (${Math.floor(g(abertos[0]) / abertos[0].meta * 100)}%)`
+      : `🎉 Todos os ${objs.length} objetivos alcançados!`;
+  }
+
+  document.querySelectorAll("[data-ir]").forEach(c =>
+    c.onclick = () => parent.postMessage({ tipo: "navegar", id: c.dataset.ir, arquivo: c.dataset.arquivo }, "*"));
+</script>
+</body>
+</html>

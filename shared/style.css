@@ -1,0 +1,66 @@
+/* ===== Estilo compartilhado: Hub + módulos ===== */
+:root {
+  --bg: #0f1218;
+  --bg-2: #161a22;
+  --card: #1c212b;
+  --borda: #2a303c;
+  --texto: #e6e9ef;
+  --texto-2: #9aa3b2;
+  --primaria: #5b8cff;
+  --sucesso: #3ecf8e;
+  --alerta: #f5b14c;
+  --perigo: #ef5d6f;
+  --raio: 12px;
+  --sombra: 0 4px 16px rgba(0,0,0,.25);
+  --fonte: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+[data-tema="claro"] {
+  --bg: #f4f6fa;
+  --bg-2: #ffffff;
+  --card: #ffffff;
+  --borda: #e1e5ec;
+  --texto: #1d2330;
+  --texto-2: #5d6778;
+  --sombra: 0 4px 16px rgba(20,30,60,.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--texto);
+  font-family: var(--fonte);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Componentes comuns para os módulos */
+.pagina { padding: 28px; max-width: 1200px; margin: 0 auto; }
+.titulo { font-size: 24px; font-weight: 600; margin-bottom: 4px; }
+.subtitulo { color: var(--texto-2); margin-bottom: 24px; }
+
+.grade { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 18px;
+  box-shadow: var(--sombra);
+}
+.card h3 { font-size: 13px; font-weight: 600; color: var(--texto-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+.card .valor { font-size: 26px; font-weight: 600; }
+.card .nota { color: var(--texto-2); font-size: 13px; margin-top: 4px; }
+
+.btn {
+  background: var(--primaria); color: #fff; border: 0;
+  padding: 9px 16px; border-radius: 8px; cursor: pointer;
+  font: inherit; font-weight: 500;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borda); }
+
+.vazio {
+  border: 2px dashed var(--borda); border-radius: var(--raio);
+  padding: 48px; text-align: center; color: var(--texto-2);
+}
+.vazio .icone { font-size: 42px; margin-bottom: 10px; }

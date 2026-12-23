@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Investimentos · Renda variável</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  .aba.breve { opacity: .45; cursor: default; }
+  .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .kpis .card { padding: 14px; } .kpis .valor { font-size: 22px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .duas { display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 1100px) { .duas { grid-template-columns: 1fr; } }
+  .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  input, select { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 8px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 9px 6px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nome { font-weight: 600; } .sub { font-size: 12px; color: var(--texto-2); }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; font-weight: 600; border: 1px solid currentColor; }
+  .preco { width: 96px; text-align: right; padding: 4px 6px; }
+  .lnk { background: none; border: 0; color: var(--texto-2); cursor: pointer; font: inherit; padding: 2px 4px; }
+  .lnk:hover { color: var(--perigo); }
+  .aloc { margin-bottom: 12px; }
+  .aloc .topo { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .aloc .trilho { height: 8px; background: var(--borda); border-radius: 4px; position: relative; }
+  .aloc .fill { height: 100%; border-radius: 4px; }
+  .aloc .marca { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--texto); }
+  .aloc .dica { font-size: 12px; color: var(--texto-2); margin-top: 3px; }
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 22px; width: min(460px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .campos label { font-size: 12px; color: var(--texto-2); display: block; }
+  .campos label input, .campos label select { margin-top: 3px; }
+  .full { grid-column: 1 / -1; }
+  .rodape-dlg { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
+    <a class="aba" href="construcao.html">🏗️ Construção</a>
+    <a class="aba" href="fazenda.html">🌾 Fazenda</a>
+    <a class="aba ativa" href="renda-variavel.html">📈 Renda variável</a>
+  </div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">📈 Renda variável</div>
+      <div class="subtitulo" style="margin:0">Carteira de ações, FIIs, ETFs, BDRs e cripto: posição, resultado, proventos e alocação</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn secundario" id="btnCot" title="Buscar cotações (brapi.dev e Binance) · Shift+clique para configurar o token">🔄 Cotações</button>
+      <button class="btn secundario" id="btnMetas">🎯 Metas de alocação</button>
+      <button class="btn secundario" id="btnProv">+ Provento</button>
+      <button class="btn" id="btnOp">+ Operação</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card"><h3>Patrimônio</h3><div class="valor" id="kPat">—</div><div class="nota" id="kPatN"></div></div>
+    <div class="card"><h3>Valor investido</h3><div class="valor" id="kInv">—</div><div class="nota" id="kInvN"></div></div>
+    <div class="card"><h3>Resultado não realizado</h3><div class="valor" id="kRes">—</div><div class="nota" id="kResN"></div></div>
+    <div class="card"><h3>Lucro realizado</h3><div class="valor" id="kReal">—</div><div class="nota">vendas já feitas</div></div>
+    <div class="card"><h3>Proventos (12 meses)</h3><div class="valor verde" id="kProv">—</div><div class="nota" id="kProvN"></div></div>
+  </div>
+
+  <div class="duas">
+    <div>
+      <div class="card">
+        <h2>Posição <span class="sub" id="cotStatus"></span></h2>
+        <div class="barra" id="filtros"></div>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr>
+              <th>Ativo</th><th class="num">Qtd</th><th class="num">Preço médio</th><th class="num">Cotação</th><th class="num">Dia</th>
+              <th class="num">Saldo</th><th class="num">Resultado</th><th class="num">% carteira</th>
+            </tr></thead>
+            <tbody id="tPos"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Histórico</h2>
+        <div class="barra" id="filtrosHist"></div>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody id="tHist"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Alocação por classe</h2>
+        <div id="aloc"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Proventos por mês</h2>
+        <div id="provMes"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgOp">
+  <h2 style="font-size:17px;margin-bottom:14px" id="dlgOpTit">Nova operação</h2>
+  <div class="campos">
+    <label>Tipo<select id="oTipo"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
+    <label>Data<input type="date" id="oData"></label>
+    <label>Ativo (ticker)<input id="oTicker" placeholder="PETR4" list="tickers"></label>
+    <label>Classe<select id="oClasse"></select></label>
+    <label>Quantidade<input type="number" step="any" id="oQtd"></label>
+    <label>Preço unitário (R$)<input type="number" step="any" id="oPreco"></label>
+    <label class="full">Taxas / corretagem (R$)<input type="number" step="any" id="oTaxa" placeholder="0"></label>
+  </div>
+  <datalist id="tickers"></datalist>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgOp.close()">Cancelar</button><button class="btn" id="oSalvar">Salvar</button></div>
+</dialog>
+
+<dialog id="dlgProv">
+  <h2 style="font-size:17px;margin-bottom:14px">Novo provento</h2>
+  <div class="campos">
+    <label>Ativo<input id="pTicker" list="tickers"></label>
+    <label>Tipo<select id="pTipo"><option>Dividendo</option><option>JCP</option><option>Rendimento</option><option>Outro</option></select></label>
+    <label>Data do pagamento<input type="date" id="pData"></label>
+    <label>Valor líquido (R$)<input type="number" step="any" id="pValor"></label>
+  </div>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgProv.close()">Cancelar</button><button class="btn" id="pSalvar">Salvar</button></div>
+</dialog>
+
+<dialog id="dlgToken">
+  <h2 style="font-size:17px;margin-bottom:6px">🔄 Cotação automática</h2>
+  <div class="sub" style="margin-bottom:12px">Ações, FIIs, ETFs e BDRs vêm da <b>brapi.dev</b>. Crie uma conta grátis em brapi.dev, copie o token e cole aqui.
+    Sem token, só alguns ativos funcionam (ex.: PETR4, VALE3, ITUB4, MGLU3). Cripto vem da Binance e não precisa de token.</div>
+  <div class="campos"><label class="full">Token da brapi.dev<input id="tToken" placeholder="cole o token aqui"></label>
+    <label class="full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tAuto" style="width:auto"> Atualizar sozinho ao abrir a aba (se a última busca tiver mais de 15 min)</label></div>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgToken.close()">Cancelar</button><button class="btn" id="tSalvar">Salvar e atualizar</button></div>
+</dialog>
+
+<dialog id="dlgMetas">
+  <h2 style="font-size:17px;margin-bottom:6px">🎯 Metas de alocação</h2>
+  <div class="sub" style="margin-bottom:14px">Percentual desejado de cada classe. A soma deve dar 100%.</div>
+  <div class="campos" id="mCampos"></div>
+  <div class="sub" id="mSoma" style="margin-top:10px"></div>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgMetas.close()">Cancelar</button><button class="btn" id="mSalvar">Salvar</button></div>
+</dialog>
+
+<script>
+/* ================= DADOS (hub:rv) ================= */
+const CLASSES = {
+  acao: { nome: "Ações", cor: "#5b8cff" }, fii: { nome: "FIIs", cor: "#3ecf8e" },
+  etf: { nome: "ETFs", cor: "#f5b14c" }, bdr: { nome: "BDRs", cor: "#b07cff" },
+  cripto: { nome: "Cripto", cor: "#ef5d6f" },
+};
+let db = Store.get("rv", null) || { ops: [], proventos: [], cotacoes: {}, metas: { acao: 40, fii: 30, etf: 20, bdr: 5, cripto: 5 } };
+const salvar = () => Store.set("rv", db);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const brl = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brl0 = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const pct = v => v == null || !isFinite(v) ? "—" : (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+const sinal = v => (v > 0 ? "+" : "") ;
+const cls = v => v > 0 ? "verde" : v < 0 ? "vermelho" : "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => new Date().toISOString().slice(0, 10);
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "";
+const adivinharClasse = t => /11$/.test(t) ? "fii" : /3[2-5]$/.test(t) ? "bdr" : /^(BTC|ETH|SOL|USDT|ADA|XRP)/.test(t) ? "cripto" : "acao";
+
+/* ================= CÁLCULO DA POSIÇÃO (preço médio) ================= */
+function calcular() {
+  const pos = {}; let realizado = 0;
+  [...db.ops].sort((a, b) => a.data.localeCompare(b.data)).forEach(o => {
+    const p = pos[o.ticker] ||= { ticker: o.ticker, classe: o.classe, qtd: 0, custo: 0 };
+    p.classe = o.classe;
+    if (o.tipo === "compra") { p.qtd += o.qtd; p.custo += o.qtd * o.preco + (o.taxa || 0); }
+    else {
+      const pm = p.qtd ? p.custo / p.qtd : 0;
+      realizado += o.qtd * o.preco - (o.taxa || 0) - pm * o.qtd;
+      p.qtd -= o.qtd; p.custo -= pm * o.qtd;
+      if (p.qtd <= 1e-9) { p.qtd = 0; p.custo = 0; }
+    }
+  });
+  const lista = Object.values(pos).filter(p => p.qtd > 0).map(p => {
+    const pm = p.custo / p.qtd, cot = db.cotacoes[p.ticker];
+    const saldo = cot != null ? cot * p.qtd : p.custo;
+    return { ...p, pm, cot, saldo, res: saldo - p.custo, resPct: (saldo - p.custo) / p.custo };
+  });
+  return { lista, realizado };
+}
+
+/* ================= RENDER ================= */
+let filtro = "todos", filtroHist = "todos";
+function render() {
+  const { lista, realizado } = calcular();
+  const pat = lista.reduce((s, p) => s + p.saldo, 0), inv = lista.reduce((s, p) => s + p.custo, 0), res = pat - inv;
+  const ini12 = new Date(); ini12.setFullYear(ini12.getFullYear() - 1); const i12 = ini12.toISOString().slice(0, 10);
+  const prov12 = db.proventos.filter(p => p.data >= i12).reduce((s, p) => s + p.valor, 0);
+  const semCot = lista.filter(p => p.cot == null).length;
+
+  kPat.textContent = brl0(pat); kPatN.textContent = `${lista.length} ativos` + (semCot ? ` · ${semCot} sem cotação` : "");
+  kInv.textContent = brl0(inv); kInvN.textContent = "custo das posições atuais";
+  kRes.textContent = sinal(res) + brl0(res); kRes.className = "valor " + cls(res); kResN.textContent = inv ? sinal(res) + pct(res / inv) : "";
+  kReal.textContent = sinal(realizado) + brl0(realizado); kReal.className = "valor " + cls(realizado);
+  kProv.textContent = brl0(prov12); kProvN.textContent = inv ? `yield sobre custo: ${pct(prov12 / inv)}` : "";
+
+  // filtros
+  const cont = { todos: lista.length }; lista.forEach(p => cont[p.classe] = (cont[p.classe] || 0) + 1);
+  filtros.innerHTML = [["todos", "Todos"], ...Object.entries(CLASSES).map(([k, c]) => [k, c.nome])]
+    .filter(([k]) => k === "todos" || cont[k])
+    .map(([k, n]) => `<button class="chip ${filtro === k ? "ativo" : ""}" data-f="${k}">${n} <small>${cont[k] || 0}</small></button>`).join("");
+  filtros.querySelectorAll(".chip").forEach(b => b.onclick = () => { filtro = b.dataset.f; render(); });
+
+  const vis = lista.filter(p => filtro === "todos" || p.classe === filtro).sort((a, b) => b.saldo - a.saldo);
+  tPos.innerHTML = vis.length ? vis.map(p => `<tr>
+      <td><div class="nome">${esc(p.ticker)}</div><span class="badge" style="color:${CLASSES[p.classe].cor}">${CLASSES[p.classe].nome}</span></td>
+      <td class="num">${p.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</td>
+      <td class="num">${brl(p.pm)}</td>
+      <td class="num"><input class="preco" type="number" step="any" data-t="${esc(p.ticker)}" value="${p.cot ?? ""}" placeholder="—"></td>
+      <td class="num ${cls(db.var?.[p.ticker])}">${db.var?.[p.ticker] == null ? "—" : sinal(db.var[p.ticker]) + db.var[p.ticker].toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%"}</td>
+      <td class="num">${brl(p.saldo)}</td>
+      <td class="num ${cls(p.res)}">${p.cot == null ? "—" : `${sinal(p.res)}${brl(p.res)}<div class="sub">${sinal(p.res)}${pct(p.resPct)}</div>`}</td>
+      <td class="num">${pct(pat ? p.saldo / pat : 0)}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="sub" style="text-align:center;padding:30px">Nenhuma posição. Clique em <b>+ Operação</b> para registrar uma compra.</td></tr>`;
+  tPos.querySelectorAll(".preco").forEach(i => i.onchange = () => {
+    const v = parseFloat(i.value); if (isNaN(v)) delete db.cotacoes[i.dataset.t]; else db.cotacoes[i.dataset.t] = v;
+    if (db.var) delete db.var[i.dataset.t];
+    salvar(); render();
+  });
+
+  // alocação
+  const porClasse = {}; lista.forEach(p => porClasse[p.classe] = (porClasse[p.classe] || 0) + p.saldo);
+  aloc.innerHTML = pat ? Object.entries(CLASSES).filter(([k]) => porClasse[k] || db.metas[k]).map(([k, c]) => {
+    const atual = (porClasse[k] || 0) / pat, meta = (db.metas[k] || 0) / 100, dif = meta * pat - (porClasse[k] || 0);
+    const dica = Math.abs(dif) < pat * 0.01 ? "✔ dentro da meta" : dif > 0 ? `aportar ${brl0(dif)} para a meta` : `${brl0(-dif)} acima da meta`;
+    return `<div class="aloc"><div class="topo"><span>${c.nome}</span><span><b>${pct(atual)}</b> <span class="sub">/ meta ${pct(meta)}</span></span></div>
+      <div class="trilho"><div class="fill" style="width:${Math.min(atual * 100, 100)}%;background:${c.cor}"></div><div class="marca" style="left:${meta * 100}%"></div></div>
+      <div class="dica">${dica}</div></div>`;
+  }).join("") : `<div class="sub">Sem posições ainda.</div>`;
+
+  // proventos por mês (últimos 12)
+  const meses = []; const d = new Date(); d.setDate(1);
+  for (let i = 11; i >= 0; i--) { const m = new Date(d.getFullYear(), d.getMonth() - i, 1); meses.push(`${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`); }
+  const somaMes = m => db.proventos.filter(p => p.data.startsWith(m)).reduce((s, p) => s + p.valor, 0);
+  const vals = meses.map(somaMes), max = Math.max(...vals, 1);
+  provMes.innerHTML = vals.some(v => v) ? `<div style="display:flex;align-items:flex-end;gap:4px;height:120px">${vals.map((v, i) =>
+      `<div title="${meses[i].slice(5)}/${meses[i].slice(2, 4)}: ${brl(v)}" style="flex:1;background:var(--sucesso);opacity:${v ? 1 : .2};height:${Math.max(v / max * 100, 2)}%;border-radius:3px 3px 0 0"></div>`).join("")}</div>
+      <div style="display:flex;gap:4px;font-size:10px;color:var(--texto-2);margin-top:4px">${meses.map(m => `<span style="flex:1;text-align:center">${m.slice(5)}</span>`).join("")}</div>`
+    : `<div class="sub">Nenhum provento nos últimos 12 meses.</div>`;
+
+  // histórico
+  filtrosHist.innerHTML = [["todos", "Todos"], ["compra", "Compras"], ["venda", "Vendas"], ["provento", "Proventos"]]
+    .map(([k, n]) => `<button class="chip ${filtroHist === k ? "ativo" : ""}" data-f="${k}">${n}</button>`).join("");
+  filtrosHist.querySelectorAll(".chip").forEach(b => b.onclick = () => { filtroHist = b.dataset.f; render(); });
+  const hist = [...db.ops.map(o => ({ ...o, k: "op" })), ...db.proventos.map(p => ({ ...p, k: "prov", tipo: "provento" }))]
+    .filter(h => filtroHist === "todos" || h.tipo === filtroHist).sort((a, b) => b.data.localeCompare(a.data));
+  tHist.innerHTML = hist.length ? hist.map(h => h.k === "op" ? `<tr>
+      <td>${dataBR(h.data)}</td><td><span class="badge" style="color:${h.tipo === "compra" ? "var(--primaria)" : "var(--alerta)"}">${h.tipo === "compra" ? "Compra" : "Venda"}</span></td>
+      <td class="nome">${esc(h.ticker)}</td><td class="num">${h.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</td><td class="num">${brl(h.preco)}</td>
+      <td class="num">${brl(h.qtd * h.preco + (h.tipo === "compra" ? 1 : -1) * (h.taxa || 0))}</td>
+      <td class="num"><button class="lnk" data-ed="${h.id}" title="Editar">✎</button><button class="lnk" data-del="op:${h.id}" title="Excluir">✕</button></td></tr>`
+    : `<tr><td>${dataBR(h.data)}</td><td><span class="badge" style="color:var(--sucesso)">${esc(h.tipoProv)}</span></td>
+      <td class="nome">${esc(h.ticker)}</td><td></td><td></td><td class="num verde">${brl(h.valor)}</td>
+      <td class="num"><button class="lnk" data-del="prov:${h.id}" title="Excluir">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="sub" style="text-align:center;padding:20px">Sem lançamentos.</td></tr>`;
+  tHist.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    if (!confirm("Excluir este lançamento?")) return;
+    const [t, id] = b.dataset.del.split(":");
+    if (t === "op") db.ops = db.ops.filter(o => o.id !== id); else db.proventos = db.proventos.filter(p => p.id !== id);
+    salvar(); render();
+  });
+  tHist.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => abrirOp(db.ops.find(o => o.id === b.dataset.ed)));
+
+  const ts = [...new Set([...db.ops.map(o => o.ticker)])].sort();
+  tickers.innerHTML = ts.map(t => `<option value="${esc(t)}">`).join("");
+}
+
+/* ================= COTAÇÃO AUTOMÁTICA (hub:rv-cot) ================= */
+let cfgCot = Store.get("rv-cot", { token: "", auto: true, ultima: null, visto: false });
+let buscando = false;
+function statusCot(msg) {
+  cotStatus.innerHTML = msg || (cfgCot.ultima
+    ? `Cotações de ${new Date(cfgCot.ultima).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · dá para editar na tabela`
+    : "Clique em 🔄 Cotações para buscar os preços");
+}
+async function buscarUm(p) {
+  if (p.classe === "cripto") {
+    const sym = p.ticker.replace(/[-/]?BRL$/, "") + "BRL";
+    const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(sym)}`);
+    if (!r.ok) throw r.status;
+    const j = await r.json(); return { preco: +j.lastPrice, var: +j.priceChangePercent };
+  }
+  const r = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(p.ticker)}${cfgCot.token ? "?token=" + encodeURIComponent(cfgCot.token) : ""}`);
+  if (!r.ok) throw r.status;
+  const q = (await r.json()).results?.[0];
+  if (!q || q.regularMarketPrice == null) throw 0;
+  return { preco: q.regularMarketPrice, var: q.regularMarketChangePercent };
+}
+async function atualizarCotacoes() {
+  if (buscando) return;
+  const lista = calcular().lista; if (!lista.length) return statusCot();
+  buscando = true; btnCot.disabled = true; statusCot("⏳ Buscando cotações…");
+  db.var ||= {}; const falhas = [];
+  await Promise.all(lista.map(async p => {
+    try { const q = await buscarUm(p); db.cotacoes[p.ticker] = q.preco; db.var[p.ticker] = q.var; }
+    catch (e) { falhas.push(p.ticker + (e === 401 || e === 403 ? " (precisa de token)" : "")); }
+  }));
+  cfgCot.ultima = new Date().toISOString(); Store.set("rv-cot", cfgCot); salvar();
+  buscando = false; btnCot.disabled = false; render(); statusCot();
+  if (falhas.length) statusCot(`<span class="vermelho">⚠ Não atualizou: ${esc(falhas.join(", "))}</span> · <a href="#" id="lnkToken" style="color:var(--primaria)">configurar token</a>`);
+  const l = document.getElementById("lnkToken"); if (l) l.onclick = e => { e.preventDefault(); abrirToken(); };
+}
+function abrirToken() { tToken.value = cfgCot.token; tAuto.checked = cfgCot.auto; dlgToken.showModal(); }
+btnCot.onclick = e => {
+  if (e.shiftKey || (!cfgCot.token && !cfgCot.visto)) { cfgCot.visto = true; Store.set("rv-cot", cfgCot); return abrirToken(); }
+  atualizarCotacoes();
+};
+tSalvar.onclick = () => { cfgCot.token = tToken.value.trim(); cfgCot.auto = tAuto.checked; Store.set("rv-cot", cfgCot); dlgToken.close(); atualizarCotacoes(); };
+
+/* ================= OPERAÇÕES ================= */
+oClasse.innerHTML = Object.entries(CLASSES).map(([k, c]) => `<option value="${k}">${c.nome}</option>`).join("");
+let editando = null;
+function abrirOp(op) {
+  editando = op || null;
+  dlgOpTit.textContent = op ? "Editar operação" : "Nova operação";
+  oTipo.value = op?.tipo || "compra"; oData.value = op?.data || hoje(); oTicker.value = op?.ticker || "";
+  oClasse.value = op?.classe || "acao"; oQtd.value = op?.qtd ?? ""; oPreco.value = op?.preco ?? ""; oTaxa.value = op?.taxa || "";
+  dlgOp.showModal();
+}
+oTicker.oninput = () => {
+  const t = oTicker.value.trim().toUpperCase(), ex = db.ops.find(o => o.ticker === t);
+  oClasse.value = ex ? ex.classe : adivinharClasse(t);
+};
+oSalvar.onclick = () => {
+  const op = { id: editando?.id || uid(), tipo: oTipo.value, data: oData.value || hoje(), ticker: oTicker.value.trim().toUpperCase(),
+    classe: oClasse.value, qtd: parseFloat(oQtd.value), preco: parseFloat(oPreco.value), taxa: parseFloat(oTaxa.value) || 0 };
+  if (!op.ticker || !(op.qtd > 0) || !(op.preco >= 0)) return alert("Preencha ativo, quantidade e preço.");
+  if (op.tipo === "venda") {
+    const atual = calcular().lista.find(p => p.ticker === op.ticker)?.qtd || 0;
+    if (op.qtd > atual + (editando?.tipo === "venda" ? editando.qtd : 0) + 1e-9) return alert(`Você tem só ${atual} de ${op.ticker}.`);
+  }
+  db.ops = db.ops.filter(o => o.id !== op.id).concat(op);
+  db.ops.filter(o => o.ticker === op.ticker).forEach(o => o.classe = op.classe);
+  if (op.tipo === "compra" && db.cotacoes[op.ticker] == null) db.cotacoes[op.ticker] = op.preco;
+  salvar(); dlgOp.close(); render();
+  if (cfgCot.ultima) atualizarCotacoes();
+};
+btnOp.onclick = () => abrirOp();
+
+/* ================= PROVENTOS ================= */
+btnProv.onclick = () => { pTicker.value = ""; pData.value = hoje(); pValor.value = ""; dlgProv.showModal(); };
+pSalvar.onclick = () => {
+  const p = { id: uid(), ticker: pTicker.value.trim().toUpperCase(), tipoProv: pTipo.value, data: pData.value || hoje(), valor: parseFloat(pValor.value) };
+  if (!p.ticker || !(p.valor > 0)) return alert("Preencha ativo e valor.");
+  db.proventos.push(p); salvar(); dlgProv.close(); render();
+};
+
+/* ================= METAS ================= */
+function somaMetas() {
+  const s = [...mCampos.querySelectorAll("input")].reduce((t, i) => t + (parseFloat(i.value) || 0), 0);
+  mSoma.innerHTML = `Soma: <b class="${Math.abs(s - 100) < .01 ? "verde" : "vermelho"}">${s}%</b>`; return s;
+}
+btnMetas.onclick = () => {
+  mCampos.innerHTML = Object.entries(CLASSES).map(([k, c]) => `<label>${c.nome} (%)<input type="number" step="any" data-k="${k}" value="${db.metas[k] || 0}"></label>`).join("");
+  mCampos.querySelectorAll("input").forEach(i => i.oninput = somaMetas); somaMetas(); dlgMetas.showModal();
+};
+mSalvar.onclick = () => {
+  if (Math.abs(somaMetas() - 100) > .01) return alert("A soma das metas deve ser 100%.");
+  mCampos.querySelectorAll("input").forEach(i => db.metas[i.dataset.k] = parseFloat(i.value) || 0);
+  salvar(); dlgMetas.close(); render();
+};
+
+render(); statusCot();
+if (cfgCot.auto && cfgCot.ultima && Date.now() - new Date(cfgCot.ultima) > 15 * 60e3) atualizarCotacoes();
+</script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Organização da Festa de Natal</title>
+<style>
+  :root { --red:#b3262e; --green:#1f6b45; --bg:#f7f4ef; --card:#fff; --line:#e4ded4; --muted:#6b6459; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Segoe UI",sans-serif; background:var(--bg); color:#2a2622; }
+  header { background:var(--red); color:#fff; padding:20px 24px; }
+  header h1 { margin:0 0 6px; font-size:24px; }
+  header input { background:transparent; border:1px solid rgba(255,255,255,.4); color:#fff; padding:6px 8px; border-radius:6px; font-size:14px; }
+  header input::placeholder { color:rgba(255,255,255,.7); }
+  nav { display:flex; flex-wrap:wrap; gap:4px; background:#fff; border-bottom:1px solid var(--line); padding:0 16px; position:sticky; top:0; z-index:5; }
+  nav button { border:0; background:none; padding:14px 14px; font-size:14px; cursor:pointer; color:var(--muted); border-bottom:3px solid transparent; }
+  nav button.active { color:var(--red); border-bottom-color:var(--red); font-weight:600; }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+  section { display:none; } section.active { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:18px; color:var(--green); }
+  [id^="t-"] { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table { width:100%; min-width:560px; border-collapse:collapse; font-size:14px; }
+  td input, td select { font-size:16px !important; }
+  th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; padding:6px; border-bottom:2px solid var(--line); }
+  td { padding:4px 6px; border-bottom:1px solid var(--line); }
+  td input, td select { width:100%; border:1px solid transparent; background:transparent; padding:6px; font-size:14px; border-radius:4px; font-family:inherit; }
+  td input:hover, td select:hover { border-color:var(--line); }
+  td input:focus, td select:focus { outline:none; border-color:var(--green); background:#fff; }
+  td input[type=checkbox] { width:18px; height:18px; }
+  .del { border:0; background:none; color:#aaa; cursor:pointer; font-size:18px; }
+  .del:hover { color:var(--red); }
+  .add { margin-top:10px; border:1px dashed var(--green); color:var(--green); background:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .stat .label { font-size:12px; color:var(--muted); text-transform:uppercase; }
+  .stat .value { font-size:22px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .neg { color:var(--red); } .pos { color:var(--green); }
+  .tools { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .tools button, .tools label { border:1px solid rgba(255,255,255,.5); background:transparent; color:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .handle { cursor:grab; color:#aaa; font-size:20px; text-align:center; touch-action:none; user-select:none; padding:4px 2px; }
+  tr.arrastando { background:#fff4dc; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  .muted { color:var(--muted); font-size:13px; }
+  @media print { nav, .add, .del, .tools { display:none; } section { display:block !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 Organização da Festa</h1>
+  <input id="evNome" placeholder="Nome da festa"> <input id="evData" type="date"> <input id="evLocal" placeholder="Local">
+  <div class="tools">
+    <button onclick="exportar()">Exportar backup</button>
+    <label>Importar backup<input type="file" accept=".json" hidden onchange="importar(event)"></label>
+    <button onclick="window.print()">Imprimir</button>
+    <button onclick="carregar()">Atualizar</button>
+    <button onclick="sair()">Sair</button>
+  </div>
+</header>
+<nav id="nav"></nav>
+<main>
+  <section id="resumo"><div class="stats" id="statsResumo"></div><div class="card"><h2>Pendências</h2><div id="pendencias"></div></div></section>
+  <section id="convidados"><div class="card"><h2>Lista de convidados</h2><div id="t-convidados"></div></div></section>
+  <section id="cardapio"><div class="card"><h2>Cardápio — quem traz o quê</h2><div id="t-cardapio"></div></div>
+    <div class="card"><h2>Ingredientes por prato</h2><p class="muted">Tudo aqui entra automaticamente na aba Compras.</p><div id="ingr"></div></div></section>
+  <section id="compras"><div class="card"><h2>Lista de compras</h2><p class="muted">Soma dos ingredientes de todos os pratos (mesmo nome e unidade são somados).</p><div id="compras-lista"></div></div></section>
+  <section id="tarefas"><div class="card"><h2>Minhas tarefas</h2><div id="t-tarefas"></div></div></section>
+  <section id="estrutura"><div class="card"><h2>Estrutura — responsabilidades</h2><div id="t-estrutura"></div></div></section>
+  <section id="presentes"><div class="card"><h2>Meus presentes</h2><p class="muted">Lista pessoal: o que vou dar para cada convidado.</p><div id="t-presentes"></div></div></section>
+  <section id="financeiro">
+    <div class="stats" id="statsFin"></div>
+    <div class="card"><h2>Despesas</h2><div id="t-despesas"></div></div>
+    <div class="card"><h2>Contribuições (rateio)</h2><p class="muted">Valor sugerido por pessoa = total de despesas ÷ número de pagantes.</p><div id="t-contribuicoes"></div></div>
+  </section>
+</main>
+<div id="login" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;align-items:center;justify-content:center;padding:16px">
+  <form class="card" style="width:100%;max-width:340px" onsubmit="entrar(event)">
+    <h2>🎄 Entrar</h2>
+    <p><input id="lgEmail" type="email" placeholder="E-mail" required style="width:100%;padding:10px;font-size:16px"></p>
+    <p><input id="lgSenha" type="password" placeholder="Senha" required style="width:100%;padding:10px;font-size:16px"></p>
+    <button class="add" style="width:100%">Entrar</button>
+    <p id="lgErro" class="neg" style="font-size:13px"></p>
+  </form>
+</div>
+<div id="status" style="position:fixed;bottom:12px;right:12px;background:#2a2622;color:#fff;padding:6px 12px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .3s"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ===== CONFIGURAÇÃO DO SUPABASE =====
+// Supabase > Project Settings > API: copie a "Project URL" e a chave "anon public"
+const SUPABASE_URL = 'https://jultyqkojanmimlqcait.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6FNn3exImN5HjWd0JLyqfA_uZzRZbXz';
+// ====================================
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const brl = v => (+v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+let D = { evento:{}, convidados:[], cardapio:[], estrutura:[], presentes:[], despesas:[], contribuicoes:[] };
+const save = () => stats();
+let stTimer;
+function aviso(msg, erro) {
+  const el = document.getElementById('status');
+  el.textContent = msg; el.style.background = erro ? '#b3262e' : '#2a2622'; el.style.opacity = 1;
+  clearTimeout(stTimer); stTimer = setTimeout(() => el.style.opacity = 0, erro ? 5000 : 1500);
+}
+async function carregar() {
+  const ev = await sb.from('evento').select('*').eq('id', 1).maybeSingle();
+  if (ev.error) return aviso('Erro ao carregar: ' + ev.error.message, true);
+  D.evento = ev.data || { id:1 };
+  for (const k of Object.keys(SCHEMA)) {
+    const r = await sb.from(k).select('*').order('criado_em');
+    if (r.error) return aviso('Erro ao carregar ' + k + ': ' + r.error.message, true);
+    D[k] = r.data;
+  }
+  const ig = await sb.from('ingredientes').select('*').order('criado_em');
+  if (ig.error) return aviso('Erro ao carregar ingredientes: ' + ig.error.message, true);
+  D.ingredientes = ig.data;
+  D.tarefas.sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  ['nome','data','local'].forEach(f => document.getElementById('ev' + f[0].toUpperCase() + f.slice(1)).value = D.evento[f] || '');
+  renderAll();
+}
+const pend = {};
+function gravar(tabela, id, campo, valor) {
+  const k = tabela + id + campo;
+  clearTimeout(pend[k]);
+  pend[k] = setTimeout(async () => {
+    delete pend[k];
+    const { error } = tabela === 'evento'
+      ? await sb.from('evento').upsert({ id:1, [campo]: valor })
+      : await sb.from(tabela).update({ [campo]: valor }).eq('id', id);
+    error ? aviso('Erro ao salvar: ' + error.message, true) : aviso('Salvo ✓');
+  }, 600);
+}
+async function entrar(e) {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: lgEmail.value, password: lgSenha.value });
+  if (error) return lgErro.textContent = 'E-mail ou senha inválidos';
+  login.style.display = 'none'; carregar();
+}
+async function sair() { await sb.auth.signOut(); location.reload(); }
+const nomes = () => D.convidados.map(c => c.nome).filter(Boolean);
+
+const TABS = [['resumo','Resumo'],['convidados','Convidados'],['cardapio','Cardápio'],['compras','Compras'],['tarefas','Tarefas'],['estrutura','Estrutura'],['presentes','Presentes'],['financeiro','Financeiro']];
+const SCHEMA = {
+  convidados:[['nome','Nome','text'],['adultos','Adultos','number'],['criancas','Crianças','number'],['status','Status',['Convidado','Confirmado','Talvez','Não vem']],['contato','Contato','text']],
+  cardapio:[['item','Item','text'],['categoria','Categoria',['Entrada','Prato principal','Acompanhamento','Sobremesa','Bebida','Outro']],['qtd','Quantidade','text'],['resp','Quem traz','pessoa'],['ok','Garantido','check']],
+  estrutura:[['tarefa','Tarefa / item','text'],['resp','Responsável','pessoa'],['prazo','Prazo','date'],['ok','Feito','check']],
+  presentes:[['para','Para','pessoa'],['presente','Presente','text'],['valor','Valor (R$)','number'],['comprado','Comprado','check'],['embrulhado','Embrulhado','check']],
+  despesas:[['descricao','Descrição','text'],['categoria','Categoria',['Comida','Bebidas','Decoração','Estrutura','Descartáveis','Outro']],['valor','Valor (R$)','number'],['pago_por','Pago por','pessoa'],['pago','Pago','check']],
+  contribuicoes:[['nome','Pessoa','pessoa'],['valor','Valor pago (R$)','number']],
+  tarefas:[['tarefa','Tarefa','text'],['prazo','Prazo','date'],['prioridade','Prioridade',['Alta','Média','Baixa']],['obs','Observação','text'],['feito','Feito','check']]
+};
+D.ingredientes = []; D.tarefas = [];
+const UNIDADES = ['un','kg','g','L','ml','caixa','lata','pote','pacote','garrafa','cabeça','tablete','frasco','rolo','maço'];
+function renderIngr() {
+  const el = document.getElementById('ingr');
+  el.innerHTML = D.cardapio.length ? D.cardapio.map(c => {
+    const rows = D.ingredientes.map((g, i) => [g, i]).filter(([g]) => g.cardapio_id === c.id);
+    return `<h3 style="margin:14px 0 4px;font-size:15px">${esc(c.item || 'Prato sem nome')}</h3>
+      <table style="min-width:0"><thead><tr><th>Ingrediente</th><th style="width:110px">Qtd</th><th style="width:130px">Unidade</th><th style="width:30px"></th></tr></thead><tbody>` +
+      rows.map(([g, i]) => { const a = `data-k="ingredientes" data-i="${i}"`; const us = UNIDADES.includes(g.unidade) ? UNIDADES : [...UNIDADES, g.unidade];
+        return `<tr><td><input ${a} data-f="nome" value="${esc(g.nome)}"></td><td><input type="number" class="num" step="any" min="0" ${a} data-f="qtd" value="${esc(g.qtd)}"></td>
+        <td><select ${a} data-f="unidade">${us.map(u => `<option ${u === g.unidade ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></td>
+        <td><button class="del" onclick="delIngr(${i})">×</button></td></tr>`; }).join('') +
+      `</tbody></table><button class="add" onclick="addIngr('${c.id}')">+ Ingrediente</button>`;
+  }).join('') : '<p class="muted">Adicione pratos no cardápio acima.</p>';
+}
+function comprasAgrupadas() {
+  const m = new Map();
+  D.ingredientes.forEach(g => {
+    if (!(g.nome || '').trim()) return;
+    const k = g.nome.trim().toLowerCase() + '|' + g.unidade;
+    if (!m.has(k)) m.set(k, { nome: g.nome.trim(), unidade: g.unidade, qtd: 0, pratos: new Set(), itens: [] });
+    const x = m.get(k); x.qtd += +g.qtd || 0; x.itens.push(g);
+    const c = D.cardapio.find(c => c.id === g.cardapio_id); if (c) x.pratos.add((c.item || '').trim());
+  });
+  return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function renderCompras() {
+  const L = comprasAgrupadas(), feitos = L.filter(x => x.itens.every(g => g.comprado)).length;
+  document.getElementById('compras-lista').innerHTML = L.length ? `<p><strong>${feitos}/${L.length}</strong> itens comprados</p>
+    <table><thead><tr><th style="width:40px">✓</th><th>Item</th><th class="num">Qtd</th><th>Unidade</th><th>Usado em</th></tr></thead><tbody>` +
+    L.map((x, j) => { const ok = x.itens.every(g => g.comprado);
+      return `<tr style="${ok ? 'opacity:.5;text-decoration:line-through' : ''}"><td><input type="checkbox" ${ok ? 'checked' : ''} onchange="marcarCompra(${j}, this.checked)"></td>
+      <td><strong>${esc(x.nome)}</strong></td><td class="num">${(+x.qtd.toFixed(2)).toLocaleString('pt-BR')}</td><td>${esc(x.unidade)}</td><td class="muted">${esc([...x.pratos].join(', '))}</td></tr>`; }).join('') +
+    '</tbody></table>' : '<p class="muted">Nenhum ingrediente cadastrado ainda.</p>';
+}
+async function marcarCompra(j, v) {
+  const x = comprasAgrupadas()[j]; const ids = x.itens.map(g => g.id);
+  x.itens.forEach(g => g.comprado = v); renderCompras(); stats();
+  const { error } = await sb.from('ingredientes').update({ comprado: v }).in('id', ids);
+  error ? aviso('Erro ao salvar: ' + error.message, true) : aviso('Salvo ✓');
+}
+async function addIngr(cid) {
+  const { data, error } = await sb.from('ingredientes').insert({ cardapio_id: cid }).select().single();
+  if (error) return aviso('Erro ao adicionar: ' + error.message, true);
+  D.ingredientes.push(data); renderIngr(); renderCompras();
+}
+async function delIngr(i) {
+  if (!confirm('Remover este ingrediente?')) return;
+  const { error } = await sb.from('ingredientes').delete().eq('id', D.ingredientes[i].id);
+  if (error) return aviso('Erro ao remover: ' + error.message, true);
+  D.ingredientes.splice(i, 1); renderIngr(); renderCompras(); stats();
+}
+
+function table(key) {
+  const cols = SCHEMA[key], el = document.getElementById('t-' + key);
+  const drag = key === 'tarefas';
+  let h = '<table><thead><tr>' + (drag ? '<th style="width:30px"></th>' : '') + cols.map(c => `<th>${c[1]}</th>`).join('') + '<th></th></tr></thead><tbody>';
+  D[key].forEach((row, i) => {
+    h += `<tr data-i="${i}">` + (drag ? '<td class="handle" title="Arraste para reordenar">⠿</td>' : '') + cols.map(([f,, t]) => {
+      const v = row[f] ?? '', a = `data-k="${key}" data-i="${i}" data-f="${f}"`;
+      if (t === 'check') return `<td><input type="checkbox" ${a} ${v ? 'checked' : ''}></td>`;
+      if (t === 'pessoa' || Array.isArray(t)) {
+        const opts = t === 'pessoa' ? ['', ...nomes()] : t;
+        if (v && !opts.includes(v)) opts.push(v);
+        return `<td><select ${a}>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></td>`;
+      }
+      return `<td><input type="${t}" ${t === 'number' ? 'class="num" step="any" min="0"' : ''} ${a} value="${esc(v)}"></td>`;
+    }).join('') + `<td><button class="del" title="Remover" onclick="del('${key}',${i})">×</button></td></tr>`;
+  });
+  el.innerHTML = h + `</tbody></table><button class="add" onclick="add('${key}')">+ Adicionar</button>`;
+}
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+async function add(key) {
+  const novo = key === 'tarefas' ? { ordem: Math.max(0, ...D.tarefas.map(t => t.ordem || 0)) + 1 } : {};
+  const { data, error } = await sb.from(key).insert(novo).select().single();
+  if (error) return aviso('Erro ao adicionar: ' + error.message, true);
+  D[key].push(data); table(key); if (key === 'cardapio') renderIngr(); stats();
+}
+async function del(key, i) {
+  if (!confirm('Remover esta linha?')) return;
+  const { error } = await sb.from(key).delete().eq('id', D[key][i].id);
+  if (error) return aviso('Erro ao remover: ' + error.message, true);
+  const [rem] = D[key].splice(i, 1);
+  if (key === 'cardapio') D.ingredientes = D.ingredientes.filter(g => g.cardapio_id !== rem.id);
+  renderAll(); aviso('Removido ✓');
+}
+
+document.addEventListener('input', e => {
+  const { k, i, f } = e.target.dataset; if (!k) return;
+  const t = e.target.type;
+  const v = t === 'checkbox' ? e.target.checked : t === 'number' ? (+e.target.value || 0) : t === 'date' ? (e.target.value || null) : e.target.value;
+  D[k][i][f] = v; gravar(k, D[k][i].id, f, v);
+  save();
+  if (k === 'ingredientes') renderCompras();
+});
+document.addEventListener('change', e => { if (e.target.dataset.k === 'cardapio' && e.target.dataset.f === 'item') { renderIngr(); renderCompras(); }
+  if (e.target.dataset.k === 'convidados' && e.target.dataset.f === 'nome') renderAll(); });
+
+function stat(l, v, cls = '') { return `<div class="stat"><div class="label">${l}</div><div class="value ${cls}">${v}</div></div>`; }
+function stats() {
+  const conf = D.convidados.filter(c => c.status === 'Confirmado');
+  const pessoas = conf.reduce((s, c) => s + (+c.adultos || 0) + (+c.criancas || 0), 0);
+  const desp = D.despesas.reduce((s, d) => s + (+d.valor || 0), 0);
+  const pres = D.presentes.reduce((s, p) => s + (+p.valor || 0), 0);
+  const arrec = D.contribuicoes.reduce((s, c) => s + (+c.valor || 0), 0);
+  const pagantes = D.contribuicoes.length || conf.length || 1;
+  const saldo = arrec - desp;
+  document.getElementById('statsFin').innerHTML =
+    stat('Total de despesas', brl(desp)) + stat('Arrecadado', brl(arrec)) +
+    stat('Saldo', brl(saldo), saldo < 0 ? 'neg' : 'pos') + stat('Por pessoa (' + pagantes + ')', brl(desp / pagantes)) +
+    stat('Meus presentes', brl(pres)) + stat('Meu gasto (presentes + minha cota)', brl(pres + desp / pagantes));
+  document.getElementById('statsResumo').innerHTML =
+    stat('Convidados', D.convidados.length) + stat('Confirmados (pessoas)', pessoas) +
+    stat('Itens do cardápio', D.cardapio.length) + stat('Tarefas feitas', D.estrutura.filter(x => x.ok).length + '/' + D.estrutura.length) +
+    stat('Tarefas pessoais', D.tarefas.filter(x => x.feito).length + '/' + D.tarefas.length) + stat('Presentes comprados', D.presentes.filter(p => p.comprado).length + '/' + D.presentes.length) + stat('Custo total', brl(desp + pres));
+  const p = [];
+  D.cardapio.filter(c => !c.resp).forEach(c => p.push(`🍽️ "${c.item || 'item sem nome'}" sem responsável`));
+  D.estrutura.filter(x => !x.ok).forEach(x => p.push(`🪑 ${x.tarefa || 'tarefa'} — ${x.resp || 'sem responsável'}${x.prazo ? ' (até ' + x.prazo.split('-').reverse().join('/') + ')' : ''}`));
+  D.tarefas.filter(x => !x.feito).forEach(x => p.push(`✅ ${x.tarefa || 'tarefa'}${x.prazo ? ' (até ' + x.prazo.split('-').reverse().join('/') + ')' : ''}`));
+  const faltam = comprasAgrupadas().filter(x => !x.itens.every(g => g.comprado)).length;
+  if (faltam) p.push(`🛒 ${faltam} itens da lista de compras ainda não comprados`);
+  D.presentes.filter(x => !x.comprado).forEach(x => p.push(`🎁 Comprar presente para ${x.para || '?'}`));
+  D.convidados.filter(c => c.status === 'Convidado' || c.status === 'Talvez').forEach(c => p.push(`📩 Confirmar presença de ${c.nome}`));
+  document.getElementById('pendencias').innerHTML = p.length ? '<ul>' + p.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<p class="muted">Tudo certo! 🎉</p>';
+}
+
+// ===== Reordenar tarefas arrastando (mouse e toque) =====
+let arr = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('#t-tarefas .handle'); if (!h) return;
+  e.preventDefault(); arr = h.closest('tr'); arr.classList.add('arrastando');
+});
+document.addEventListener('pointermove', e => {
+  if (!arr) return; e.preventDefault();
+  const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest('#t-tarefas tbody tr');
+  if (!alvo || alvo === arr) return;
+  const r = alvo.getBoundingClientRect();
+  alvo.parentNode.insertBefore(arr, e.clientY < r.top + r.height / 2 ? alvo : alvo.nextSibling);
+}, { passive: false });
+document.addEventListener('pointerup', async () => {
+  if (!arr) return; arr.classList.remove('arrastando');
+  const nova = [...document.querySelectorAll('#t-tarefas tbody tr')].map(tr => D.tarefas[+tr.dataset.i]);
+  arr = null;
+  const mudou = nova.map((t, n) => [t, n + 1]).filter(([t, n]) => t.ordem !== n);
+  D.tarefas = nova; mudou.forEach(([t, n]) => t.ordem = n);
+  table('tarefas'); if (!mudou.length) return;
+  const res = await Promise.all(mudou.map(([t, n]) => sb.from('tarefas').update({ ordem: n }).eq('id', t.id)));
+  const err = res.find(x => x.error);
+  err ? aviso('Erro ao salvar ordem: ' + err.error.message, true) : aviso('Ordem salva ✓');
+});
+
+function renderAll() { Object.keys(SCHEMA).forEach(table); renderIngr(); renderCompras(); stats(); }
+document.getElementById('nav').innerHTML = TABS.map(([id, l]) => `<button data-t="${id}">${l}</button>`).join('');
+function show(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.t === id));
+  history.replaceState(null, '', '#' + id);
+  window.scrollTo(0, 0);
+}
+document.getElementById('nav').onclick = e => e.target.dataset.t && show(e.target.dataset.t);
+
+['nome','data','local'].forEach(f => {
+  const el = document.getElementById('ev' + f[0].toUpperCase() + f.slice(1));
+  el.oninput = () => { D.evento[f] = el.value || null; gravar('evento', 1, f, el.value || null); };
+});
+function exportar() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], { type:'application/json' }));
+  a.download = 'festa-backup.json'; a.click();
+}
+function importar(e) {
+  const r = new FileReader();
+  r.onload = async () => {
+    let B; try { B = JSON.parse(r.result); } catch { return alert('Arquivo inválido'); }
+    if (!confirm('Adicionar ao banco as linhas deste backup?')) return;
+    for (const k of Object.keys(SCHEMA)) {
+      const rows = (B[k] || []).map(row => {
+        const o = {};
+        SCHEMA[k].forEach(([f]) => {
+          const v = row[f] ?? (f === 'pago_por' ? row.pagoPor : undefined);
+          if (v !== undefined) o[f] = (v === '' && f === 'prazo') ? null : v;
+        });
+        return o;
+      });
+      if (rows.length) {
+        const { error } = await sb.from(k).insert(rows);
+        if (error) return aviso('Erro ao importar ' + k + ': ' + error.message, true);
+      }
+    }
+    carregar(); aviso('Backup importado ✓');
+  };
+  r.readAsText(e.target.files[0]);
+}
+show(location.hash.slice(1) || 'resumo');
+sb.auth.getSession().then(({ data }) => data.session ? carregar() : (login.style.display = 'flex'));
+window.addEventListener('focus', () => {
+  if (Object.keys(pend).length || document.querySelector('td :focus')) return;
+  sb.auth.getSession().then(({ data }) => data.session && carregar());
+});
+</script>
+</body>
+</html>

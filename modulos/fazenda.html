@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Investimentos · Fazenda</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; flex-wrap: wrap; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); } .azul { color: var(--primaria); }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpis .card { padding: 14px; } .kpis .valor { font-size: 22px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .chip small { opacity: .75; margin-left: 3px; }
+  input, select, textarea { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  textarea { resize: vertical; min-height: 60px; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grade3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .g21 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 1050px) { .grade2, .grade3, .g21 { grid-template-columns: 1fr; } }
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 11px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 7px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 8px 6px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  tbody tr.clic { cursor: pointer; } tbody tr.clic:hover { background: var(--bg); }
+  tfoot td { font-weight: 600; border-bottom: 0; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nome { font-weight: 600; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+  .lnk { background: none; border: 0; color: var(--texto-2); cursor: pointer; font: inherit; padding: 2px 4px; }
+  .lnk:hover { color: var(--perigo); } .lnk.azul:hover { color: var(--primaria); }
+  .vazio-p { color: var(--texto-2); font-size: 13px; padding: 18px; text-align: center; border: 1px dashed var(--borda); border-radius: 10px; }
+  .nota-box { font-size: 12px; color: var(--texto-2); background: var(--bg-2); border-left: 3px solid var(--primaria); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; }
+  .nota-box.alerta { border-color: var(--alerta); }
+  .linha-item { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borda); font-size: 13px; align-items: center; }
+  .linha-item:last-child { border-bottom: 0; }
+  .calc-linha { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; gap: 8px; }
+  .calc-linha.total { border-top: 1px solid var(--borda); margin-top: 6px; padding-top: 8px; font-weight: 600; }
+  .barras-h .l { display: grid; grid-template-columns: 140px 1fr 120px; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+  .barras-h .t { height: 10px; background: var(--borda); border-radius: 4px; overflow: hidden; }
+  .barras-h .t div { height: 100%; border-radius: 4px; }
+  .fluxo { display: flex; align-items: flex-end; gap: 6px; height: 140px; }
+  .fluxo .m { flex: 1; display: flex; gap: 2px; align-items: flex-end; height: 100%; }
+  .fluxo .m div { flex: 1; border-radius: 3px 3px 0 0; min-height: 1px; }
+  .fluxo-rot { display: flex; gap: 6px; font-size: 10px; color: var(--texto-2); margin-top: 4px; }
+  .fluxo-rot span { flex: 1; text-align: center; }
+  .legenda { display: flex; gap: 14px; font-size: 12px; color: var(--texto-2); margin-top: 8px; flex-wrap: wrap; }
+  .legenda i { display: inline-block; width: 12px; height: 8px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .cot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .cot b { font-size: 14px; }
+  .dia { width: 46px; flex-shrink: 0; text-align: center; background: var(--bg); border-radius: 8px; padding: 3px 0; line-height: 1.15; }
+  .dia b { display: block; font-size: 15px; } .dia span { font-size: 10px; text-transform: uppercase; color: var(--texto-2); }
+  .dia.vencida { background: color-mix(in srgb, var(--perigo) 18%, transparent); color: var(--perigo); }
+  .dia.hoje { background: color-mix(in srgb, var(--alerta) 18%, transparent); color: var(--alerta); }
+  .trilho { height: 7px; background: var(--borda); border-radius: 4px; overflow: hidden; }
+  .trilho div { height: 100%; border-radius: 4px; }
+
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 22px; width: min(620px, 95vw); max-height: 92vh; overflow-y: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .campos label { font-size: 12px; color: var(--texto-2); display: block; }
+  .campos label input, .campos label select, .campos label textarea { margin-top: 3px; }
+  .campos .full { grid-column: 1 / -1; }
+  .campos .ajuda { font-size: 11px; color: var(--texto-2); margin-top: 2px; }
+  .rodape-dlg { display: flex; gap: 8px; justify-content: space-between; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
+    <a class="aba" href="construcao.html">🏗️ Construção</a>
+    <a class="aba ativa" href="fazenda.html">🌾 Fazenda</a>
+    <a class="aba" href="renda-variavel.html">📈 Renda variável</a>
+  </div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">🌾 Fazenda</div>
+      <div class="subtitulo" style="margin:0">Controle do rebanho: lotes, pesagens, manejo, financeiro e patrimônio</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="selFaz" style="width:220px"></select>
+      <button class="btn secundario" id="btnEditFaz" title="Dados da fazenda">✎</button>
+      <button class="btn secundario" id="btnNovaFaz">+ Fazenda</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:10px 14px;margin-bottom:14px">
+    <div class="cot" id="cotacoes"></div>
+  </div>
+
+  <div class="barra" id="vistas"></div>
+  <div id="conteudo"></div>
+</div>
+
+<!-- Formulário genérico -->
+<dialog id="dlg">
+  <h2 style="font-size:17px;margin-bottom:4px" id="dlgTit"></h2>
+  <div class="sub" id="dlgSub" style="margin-bottom:12px"></div>
+  <div class="campos" id="dlgCampos"></div>
+  <div id="dlgExtra"></div>
+  <div class="rodape-dlg">
+    <button class="btn secundario" id="dlgExcluir" style="color:var(--perigo)">Excluir</button>
+    <span style="display:flex;gap:8px;margin-left:auto"><button class="btn secundario" id="dlgCancelar">Cancelar</button><button class="btn" id="dlgSalvar">Salvar</button></span>
+  </div>
+</dialog>
+
+<script>
+/* =========================================================
+   DADOS: hub:fazenda
+   ========================================================= */
+const PADRAO = {
+  fazendas: [], atual: null, lotes: [], movs: [], lanc: [], ativos: [], manejos: [],
+  cfg: { arroba: { valor: null, data: "" }, vaca: { valor: null, data: "" }, bezerro: { valor: null, data: "" }, rendimento: 52, ua: 450, taxa: 1 },
+};
+let db = Object.assign(structuredClone(PADRAO), Store.get("fazenda", {}));
+db.cfg = Object.assign(structuredClone(PADRAO.cfg), db.cfg);
+/* Versão anterior tinha lavouras: descarta safras e cotações de grãos; lançamentos de safra passam para Geral */
+if (db.safras) { db.lanc.forEach(l => { if (!["rebanho", "geral", "maquinas"].includes(l.centro)) l.centro = "geral"; }); delete db.safras; delete db.cfg.soja; delete db.cfg.milho; }
+const salvar = () => Store.set("fazenda", db);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const CATEGORIAS = { vaca: "Vacas", novilha: "Novilhas", bezerro: "Bezerros(as)", garrote: "Garrotes", boi: "Bois", touro: "Touros", outro: "Outros" };
+const CAT_COR = { vaca: "#b07cff", novilha: "#f78fb3", bezerro: "#4cc3d9", garrote: "#f5b14c", boi: "#5b8cff", touro: "#ef5d6f", outro: "#9aa3b2" };
+const TIPOS_MOV = { inicial: "Saldo inicial", compra: "Compra", nascimento: "Nascimento", venda: "Venda", morte: "Morte", transferencia: "Transferência", pesagem: "Pesagem" };
+const SINAL_MOV = { inicial: 1, compra: 1, nascimento: 1, venda: -1, morte: -1, transferencia: -1, pesagem: 0 };
+const CENTROS_FIXOS = { rebanho: "🐂 Rebanho", geral: "🏡 Geral / infraestrutura", maquinas: "🚜 Máquinas" };
+const CAT_DESP = ["Compra de animais", "Nutrição / sal mineral / ração", "Sanidade (vacinas, remédios)", "Mão de obra", "Combustível", "Pastagem (adubo, calcário, sementes de capim)", "Manutenção (máquinas, cercas)", "Arrendamento", "Energia / água", "Impostos (ITR, Funrural)", "Frete", "Financiamento (parcela)", "Assistência técnica", "Outros"];
+const CAT_REC = ["Venda de animais", "Arrendamento de pasto recebido", "Venda de esterco / outros produtos", "Outros"];
+const TIPOS_ATIVO = { terra: "Terra", benfeitoria: "Benfeitoria", maquina: "Máquina / implemento", veiculo: "Veículo", outro: "Outro" };
+const DIAS_PESAGEM = 90;   // lote sem pesagem há mais que isso aparece em "Atenção no rebanho"
+const TIPOS_MANEJO = ["Vacinação", "Vermifugação", "Brucelose (bezerras 3 a 8 meses)", "Pesagem", "Desmama", "Estação de monta", "Diagnóstico de prenhez", "Castração", "Suplementação", "Manutenção de pasto / cerca", "Outro"];
+
+const brl = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl2 = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const num = (v, d = 1) => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: d });
+const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: d }) + "%";
+const cls = v => v > 0 ? "verde" : v < 0 ? "vermelho" : "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "—";
+const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const somaDias = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+
+/* Filtro pela fazenda selecionada */
+const F = () => db.fazendas.find(f => f.id === db.atual);
+const daFaz = lista => lista.filter(x => x.fazendaId === db.atual);
+
+/* =========================================================
+   CÁLCULOS
+   ========================================================= */
+/* Rebanho: quantidade e peso de cada lote saem das movimentações */
+function estadoLote(l) {
+  const ms = db.movs.filter(m => m.loteId === l.id || m.destinoId === l.id).sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
+  let qtd = 0; const pesos = [];
+  ms.forEach(m => {
+    if (m.destinoId === l.id && m.tipo === "transferencia") qtd += m.qtd;
+    else qtd += SINAL_MOV[m.tipo] * (m.qtd || 0);
+    if (m.peso && (m.loteId === l.id || m.destinoId === l.id) && ["inicial", "compra", "pesagem", "transferencia", "nascimento"].includes(m.tipo)) pesos.push({ data: m.data, peso: m.peso });
+  });
+  const ult = pesos[pesos.length - 1], ant = pesos.length > 1 ? pesos[pesos.length - 2] : null;
+  const peso = ult?.peso || 0;
+  const gmd = ult && ant && dias(ant.data, ult.data) > 0 ? (ult.peso - ant.peso) / dias(ant.data, ult.data) : null;
+  const arrobas = peso * db.cfg.rendimento / 100 / 15;
+  // vacas usam a arroba da vaca (se informada); bezerros, o valor por cabeça (se informado); o resto, a arroba do boi
+  const precoArroba = ["vaca", "novilha"].includes(l.categoria) && db.cfg.vaca.valor ? db.cfg.vaca.valor : db.cfg.arroba.valor;
+  const valorCab = l.valorCab || (l.categoria === "bezerro" && db.cfg.bezerro.valor ? db.cfg.bezerro.valor : (precoArroba ? arrobas * precoArroba : null));
+  return { qtd, peso, gmd, dataPeso: ult?.data, arrobasCab: arrobas, valorCab, valor: valorCab != null ? valorCab * qtd : null, ua: qtd * peso / db.cfg.ua };
+}
+function resumoRebanho() {
+  const lotes = daFaz(db.lotes).map(l => ({ l, s: estadoLote(l) }));
+  const cab = lotes.reduce((s, x) => s + x.s.qtd, 0);
+  const ua = lotes.reduce((s, x) => s + x.s.ua, 0);
+  const valor = lotes.reduce((s, x) => s + (x.s.valor || 0), 0);
+  const semValor = lotes.some(x => x.s.qtd && x.s.valor == null);
+  const area = F()?.areaPasto || 0;
+  const ini12 = somaDias(hoje(), -365);
+  const ms12 = db.movs.filter(m => m.data >= ini12 && lotes.some(x => x.l.id === m.loteId));
+  const mortes = ms12.filter(m => m.tipo === "morte").reduce((s, m) => s + m.qtd, 0);
+  const nasc = ms12.filter(m => m.tipo === "nascimento").reduce((s, m) => s + m.qtd, 0);
+  const vacas = lotes.filter(x => x.l.categoria === "vaca").reduce((s, x) => s + x.s.qtd, 0);
+  const gmds = lotes.filter(x => x.s.gmd != null && x.s.qtd);
+  const gmd = gmds.length ? gmds.reduce((s, x) => s + x.s.gmd * x.s.qtd, 0) / gmds.reduce((s, x) => s + x.s.qtd, 0) : null;
+  return { lotes, cab, ua, valor, semValor, lotacao: area ? ua / area : null, mortalidade: cab + mortes ? mortes / (cab + mortes) : null, mortes, nasc, natalidade: vacas ? nasc / vacas : null, gmd };
+}
+const nomeCentro = c => CENTROS_FIXOS[c] || CENTROS_FIXOS.geral;   // lançamentos antigos de safra caem em Geral
+function resumoFin(desde) {
+  const ls = daFaz(db.lanc).filter(l => l.data >= desde && l.pago);
+  const rec = ls.filter(l => l.tipo === "rec").reduce((s, l) => s + l.valor, 0), desp = ls.filter(l => l.tipo === "desp").reduce((s, l) => s + l.valor, 0);
+  return { rec, desp, res: rec - desp, ls };
+}
+function patrimonio() {
+  const f = F() || {};
+  const terra = (f.areaTotal || 0) * (f.valorHa || 0) * (f.arrendada ? 0 : 1);
+  const ativos = daFaz(db.ativos);
+  const benf = ativos.filter(a => a.tipo === "benfeitoria").reduce((s, a) => s + (a.valor || 0), 0);
+  const maq = ativos.filter(a => ["maquina", "veiculo"].includes(a.tipo)).reduce((s, a) => s + (a.valor || 0), 0);
+  const outros = ativos.filter(a => ["outro", "terra"].includes(a.tipo)).reduce((s, a) => s + (a.valor || 0), 0);
+  const reb = resumoRebanho().valor;
+  return { terra, benf, maq, outros, reb, total: terra + benf + maq + outros + reb };
+}
+
+/* =========================================================
+   FORMULÁRIO GENÉRICO
+   campos: [{k, r (rótulo), t (tipo: text|number|date|select|textarea|check), o (opções {v:rot}), full, ajuda, ph}]
+   ========================================================= */
+let dlgAoSalvar = null, dlgAoExcluir = null;
+function formulario({ titulo, sub = "", campos, obj = {}, salvar: aoSalvar, excluir, extra = "" }) {
+  dlgTit.textContent = titulo; dlgSub.innerHTML = sub; dlgExtra.innerHTML = extra;
+  dlgCampos.innerHTML = campos.map(c => {
+    const v = obj[c.k] ?? c.padrao ?? "";
+    let el;
+    if (c.t === "select") el = `<select data-k="${c.k}">${Object.entries(c.o).map(([k, r]) => `<option value="${esc(k)}" ${String(k) === String(v) ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>`;
+    else if (c.t === "textarea") el = `<textarea data-k="${c.k}" placeholder="${esc(c.ph || "")}">${esc(v)}</textarea>`;
+    else if (c.t === "check") return `<label class="${c.full ? "full" : ""}" style="display:flex;gap:8px;align-items:center;margin-top:18px"><input type="checkbox" data-k="${c.k}" ${v ? "checked" : ""} style="width:auto;margin:0"> ${esc(c.r)}</label>`;
+    else el = `<input data-k="${c.k}" type="${c.t || "text"}" ${c.t === "number" ? 'step="any"' : ""} value="${esc(v)}" placeholder="${esc(c.ph || "")}" ${c.lista ? `list="${c.lista}"` : ""}>`;
+    return `<label class="${c.full ? "full" : ""}">${esc(c.r)}${el}${c.ajuda ? `<div class="ajuda">${c.ajuda}</div>` : ""}</label>`;
+  }).join("");
+  dlgAoSalvar = () => {
+    const o = {};
+    dlgCampos.querySelectorAll("[data-k]").forEach(el => {
+      const c = campos.find(x => x.k === el.dataset.k);
+      o[c.k] = c.t === "check" ? el.checked : c.t === "number" ? (el.value === "" ? null : parseFloat(el.value)) : el.value.trim();
+    });
+    const faltando = campos.find(c => c.obrig && (o[c.k] == null || o[c.k] === ""));
+    if (faltando) return alert(`Preencha: ${faltando.r}`);
+    if (aoSalvar(o) !== false) { dlg.close(); salvar(); render(); }
+  };
+  dlgAoExcluir = excluir;
+  dlgExcluir.hidden = !excluir;
+  dlg.showModal();
+  const prim = dlgCampos.querySelector("input,select"); prim && prim.focus();
+  return dlgCampos;
+}
+dlgSalvar.onclick = () => dlgAoSalvar();
+dlgCancelar.onclick = () => dlg.close();
+dlgExcluir.onclick = () => { if (dlgAoExcluir && confirm("Excluir este registro?")) { dlgAoExcluir(); dlg.close(); salvar(); render(); } };
+dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); dlgAoSalvar(); } });
+
+/* =========================================================
+   FAZENDAS E COTAÇÕES
+   ========================================================= */
+const CAMPOS_FAZ = [
+  { k: "nome", r: "Nome da fazenda", obrig: true, full: true },
+  { k: "municipio", r: "Município", ph: "Nova Xavantina" }, { k: "uf", r: "UF", ph: "MT" },
+  { k: "areaTotal", r: "Área total (ha)", t: "number" }, { k: "areaPasto", r: "Área de pastagem (ha)", t: "number" },
+  { k: "areaOutros", r: "Outras áreas (ha)", t: "number", ajuda: "Sede, estradas, lavoura etc." }, { k: "areaReserva", r: "Reserva legal / APP (ha)", t: "number" },
+  { k: "valorHa", r: "Valor da terra (R$/ha)", t: "number", ajuda: "Usado no patrimônio. Valor de mercado da região." },
+  { k: "arrendada", r: "Área arrendada (não é minha)", t: "check" },
+  { k: "car", r: "CAR / matrícula", full: true }, { k: "obs", r: "Observações", t: "textarea", full: true },
+];
+function editarFazenda(f) {
+  formulario({
+    titulo: f ? "Dados da fazenda" : "Nova fazenda", campos: CAMPOS_FAZ, obj: f || { municipio: "Nova Xavantina", uf: "MT" },
+    salvar: o => { if (f) Object.assign(f, o); else { const n = { id: uid(), ...o }; db.fazendas.push(n); db.atual = n.id; } },
+    excluir: f && (() => {
+      const id = f.id;
+      ["lotes", "lanc", "ativos", "manejos"].forEach(k => db[k] = db[k].filter(x => x.fazendaId !== id));
+      db.movs = db.movs.filter(m => db.lotes.some(l => l.id === m.loteId));
+      db.fazendas = db.fazendas.filter(x => x.id !== id); db.atual = db.fazendas[0]?.id || null;
+    }),
+  });
+  if (f) dlgSub.innerHTML = `<span class="vermelho">Excluir apaga todo o rebanho, lançamentos, manejos e patrimônio desta fazenda.</span>`;
+}
+btnNovaFaz.onclick = () => editarFazenda(null);
+btnEditFaz.onclick = () => F() && editarFazenda(F());
+selFaz.onchange = () => { db.atual = selFaz.value; salvar(); render(); };
+
+const COTS = { arroba: ["🐂 Arroba do boi gordo", "R$/@"], vaca: ["🐄 Arroba da vaca", "R$/@"], bezerro: ["🐮 Bezerro desmamado", "R$/cab"] };
+const cotVelha = c => !c.data || dias(c.data, hoje()) > 15;
+function renderCotacoes() {
+  cotacoes.innerHTML = Object.entries(COTS).map(([k, [r, u]]) => {
+    const c = db.cfg[k];
+    return `<span>${r}: <b>${c.valor ? brl2(c.valor) : "—"}</b> <span class="sub">${u}${c.data ? ` · ${dataBR(c.data)}` : ""}</span>${c.valor && cotVelha(c) ? ` <span class="amarelo" title="Mais de 15 dias">⚠</span>` : ""}</span>`;
+  }).join("") + `<button class="btn secundario" id="btnCot" style="margin-left:auto;padding:5px 12px;font-size:13px">🔄 Atualizar cotações</button>`;
+  btnCot.onclick = () => formulario({
+    titulo: "🔄 Cotações", sub: `Consulte a cotação da sua região (ex.: IMEA, Acrimat, Scot Consultoria, Datagro, frigorífico local) e informe aqui. A data fica a de hoje.`,
+    campos: [
+      { k: "arroba", r: "Arroba do boi gordo (R$/@)", t: "number", padrao: db.cfg.arroba.valor },
+      { k: "vaca", r: "Arroba da vaca gorda (R$/@)", t: "number", padrao: db.cfg.vaca.valor, ajuda: "Usada para vacas e novilhas. Vazio = arroba do boi." },
+      { k: "bezerro", r: "Bezerro desmamado (R$/cabeça)", t: "number", padrao: db.cfg.bezerro.valor, ajuda: "Usado para avaliar lotes de bezerros. Vazio = pela arroba." },
+      { k: "rendimento", r: "Rendimento de carcaça (%)", t: "number", padrao: db.cfg.rendimento, ajuda: "Arroba = peso vivo × rendimento ÷ 15 kg. Típico: 50 a 54%." },
+      { k: "ua", r: "Peso da Unidade Animal (kg)", t: "number", padrao: db.cfg.ua, ajuda: "1 UA = 450 kg de peso vivo." },
+      { k: "taxa", r: "Custo de oportunidade (% ao mês)", t: "number", padrao: db.cfg.taxa, ajuda: "Para comparar a rentabilidade da fazenda com aplicação financeira." },
+    ],
+    salvar: o => {
+      ["arroba", "vaca", "bezerro"].forEach(k => { if (o[k] !== db.cfg[k].valor) db.cfg[k] = { valor: o[k], data: o[k] ? hoje() : "" }; });
+      db.cfg.rendimento = o.rendimento || 52; db.cfg.ua = o.ua || 450; db.cfg.taxa = o.taxa ?? 1;
+    },
+  });
+}
+
+/* =========================================================
+   VISTAS
+   ========================================================= */
+const VISTAS = { geral: "📊 Visão geral", rebanho: "🐂 Rebanho", financeiro: "💸 Financeiro", patrimonio: "🏛️ Patrimônio", manejo: "💉 Manejo" };
+let vista = Store.get("fazenda-vista", "geral");
+function render() {
+  if (!db.fazendas.some(f => f.id === db.atual)) db.atual = db.fazendas[0]?.id || null;
+  selFaz.innerHTML = db.fazendas.length ? db.fazendas.map(f => `<option value="${f.id}" ${f.id === db.atual ? "selected" : ""}>${esc(f.nome)}</option>`).join("") : `<option>— nenhuma fazenda —</option>`;
+  btnEditFaz.disabled = !F();
+  renderCotacoes();
+  vistas.innerHTML = Object.entries(VISTAS).map(([k, n]) => `<button class="chip ${vista === k ? "ativo" : ""}" data-v="${k}">${n}</button>`).join("");
+  vistas.querySelectorAll(".chip").forEach(b => b.onclick = () => { vista = b.dataset.v; Store.set("fazenda-vista", vista); render(); });
+  if (!F()) {
+    conteudo.innerHTML = `<div class="vazio"><div class="icone">🌾</div>Cadastre sua primeira fazenda para começar.<br><br><button class="btn" onclick="editarFazenda(null)">+ Cadastrar fazenda</button></div>`;
+    return;
+  }
+  ({ geral: vGeral, rebanho: vRebanho, financeiro: vFinanceiro, patrimonio: vPatrimonio, manejo: vManejo })[vista]();
+}
+
+/* ---------------- 📊 VISÃO GERAL ---------------- */
+function vGeral() {
+  const f = F(), rb = resumoRebanho(), p = patrimonio(), fin = resumoFin(somaDias(hoje(), -365));
+  const rent = p.total ? fin.res / p.total : null, h = hoje();
+  const dom = somaDias(h, (7 - new Date(h + "T12:00:00").getDay()) % 7);
+  const contas = daFaz(db.lanc).filter(l => !l.pago && (l.venc || l.data) <= dom).sort((a, b) => (a.venc || a.data).localeCompare(b.venc || b.data));
+  const manejos = daFaz(db.manejos).filter(m => !m.feito && m.data <= somaDias(h, 30)).sort((a, b) => a.data.localeCompare(b.data));
+  // lotes que pedem atenção: sem pesagem recente, perdendo peso ou ganho baixo
+  const atencao = rb.lotes.filter(x => x.s.qtd).flatMap(({ l, s }) => {
+    const r = [];
+    if (!s.dataPeso) r.push({ ic: "⚖️", txt: "nunca foi pesado" });
+    else if (dias(s.dataPeso, h) > DIAS_PESAGEM) r.push({ ic: "⚖️", txt: `sem pesagem há ${dias(s.dataPeso, h)} dias` });
+    if (s.gmd != null && s.gmd < 0) r.push({ ic: "📉", txt: `perdendo peso: ${num(s.gmd, 3)} kg/dia` });
+    else if (s.gmd != null && s.gmd < 0.3 && !["vaca", "touro"].includes(l.categoria)) r.push({ ic: "🐢", txt: `ganho baixo: ${num(s.gmd, 3)} kg/dia` });
+    return r.map(x => ({ ...x, id: l.id, nome: l.nome }));
+  });
+  const taxaAno = Math.pow(1 + db.cfg.taxa / 100, 12) - 1;
+  const alertas = [];
+  if (!db.cfg.arroba.valor) alertas.push("Informe a cotação da arroba para avaliar o rebanho.");
+  else if (cotVelha(db.cfg.arroba)) alertas.push(`A cotação da arroba é de ${dataBR(db.cfg.arroba.data)}. Atualize para o valor do rebanho ficar real.`);
+  if (rb.lotacao > 2) alertas.push(`Lotação de ${num(rb.lotacao, 2)} UA/ha: acima do comum para pasto sem adubação (≈1 UA/ha no Cerrado).`);
+  if (!f.areaPasto && rb.cab) alertas.push("Informe a área de pastagem nos dados da fazenda (✎) para calcular a lotação.");
+  const dia = d => { const c = d < h ? "vencida" : d === h ? "hoje" : ""; return `<div class="dia ${c}"><b>${d.slice(8, 10)}</b><span>${d < h ? "venc." : d === h ? "hoje" : new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span></div>`; };
+
+  conteudo.innerHTML = `
+    ${alertas.map(a => `<div class="nota-box alerta">⚠ ${a}</div>`).join("")}
+    <div class="kpis">
+      <div class="card"><h3>Patrimônio</h3><div class="valor">${brl(p.total)}</div><div class="nota">${f.areaTotal ? `${num(f.areaTotal, 0)} ha${f.arrendada ? " (arrendada)" : ""}` : "informe a área"}</div></div>
+      <div class="card"><h3>Rebanho</h3><div class="valor">${num(rb.cab, 0)} cab</div><div class="nota">${brl(rb.valor)}${rb.semValor ? " · sem cotação" : ""}</div></div>
+      <div class="card"><h3>Resultado 12 meses</h3><div class="valor ${cls(fin.res)}">${brl(fin.res)}</div><div class="nota">receitas ${brl(fin.rec)} · despesas ${brl(fin.desp)}</div></div>
+      <div class="card"><h3>Rentabilidade</h3><div class="valor ${rent > taxaAno ? "verde" : rent > 0 ? "amarelo" : "vermelho"}">${pct(rent)}</div><div class="nota">ao ano sobre o patrimônio · aplicação ${pct(taxaAno, 0)}</div></div>
+      <div class="card"><h3>Lotação</h3><div class="valor">${rb.lotacao != null ? num(rb.lotacao, 2) : "—"}</div><div class="nota">UA/ha · ${num(rb.ua, 0)} UA em ${num(f.areaPasto, 0)} ha</div></div>
+    </div>
+    <div class="grade3">
+      <div class="card"><h2>🧾 A pagar e receber esta semana <span class="sub">até ${dataBR(dom).slice(0, 5)}</span></h2>
+        ${contas.length ? contas.map(l => `<div class="linha-item" style="justify-content:flex-start">${dia(l.venc || l.data)}
+          <div style="flex:1"><div>${esc(l.desc)}</div><div class="sub">${esc(l.cat)} · ${esc(nomeCentro(l.centro))}</div></div>
+          <div style="text-align:right"><b class="${l.tipo === "rec" ? "verde" : ""}">${l.tipo === "rec" ? "+" : "−"}${brl2(l.valor)}</b><br><button class="lnk azul" data-baixa="${l.id}" style="font-size:12px">✔ ${l.tipo === "rec" ? "recebido" : "pago"}</button></div></div>`).join("")
+          : `<div class="sub">Nada vencendo até domingo.</div>`}
+      </div>
+      <div class="card"><h2>💉 Próximos manejos <span class="sub">30 dias</span></h2>
+        ${manejos.length ? manejos.map(m => `<div class="linha-item" style="justify-content:flex-start">${dia(m.data)}
+          <div style="flex:1"><div>${esc(m.tipo)}</div><div class="sub">${esc(db.lotes.find(l => l.id === m.loteId)?.nome || "Todo o rebanho")}${m.desc ? " · " + esc(m.desc) : ""}</div></div>
+          <button class="lnk azul" data-feito="${m.id}" style="font-size:12px">✔ feito</button></div>`).join("")
+          : `<div class="sub">Nenhum manejo agendado. Cadastre em 💉 Manejo.</div>`}
+      </div>
+      <div class="card"><h2>🐂 Atenção no rebanho</h2>
+        ${atencao.length ? atencao.map(a => `<div class="linha-item"><div><b data-lote="${a.id}" style="cursor:pointer">${esc(a.nome)}</b><div class="sub">${a.txt}</div></div><span>${a.ic}</span></div>`).join("")
+          : rb.cab ? `<div class="sub">Tudo em dia: lotes pesados nos últimos ${DIAS_PESAGEM} dias e ganhando peso.</div>` : `<div class="sub">Cadastre os lotes em 🐂 Rebanho.</div>`}
+      </div>
+    </div>
+    <div class="grade2" style="margin-top:14px">
+      <div class="card"><h2>💸 Fluxo de caixa · 12 meses</h2>${graficoFluxo()}</div>
+      <div class="card"><h2>📊 Resultado por atividade · 12 meses</h2>${resultadoAtividades()}</div>
+    </div>`;
+  conteudo.querySelectorAll("[data-baixa]").forEach(b => b.onclick = () => { const l = db.lanc.find(x => x.id === b.dataset.baixa); l.pago = true; l.data = (l.venc || l.data) > h ? h : (l.venc || l.data); salvar(); render(); });
+  conteudo.querySelectorAll("[data-feito]").forEach(b => b.onclick = () => { db.manejos.find(x => x.id === b.dataset.feito).feito = true; salvar(); render(); });
+  conteudo.querySelectorAll("b[data-lote]").forEach(b => b.onclick = () => editarLote(db.lotes.find(l => l.id === b.dataset.lote)));
+}
+function graficoFluxo() {
+  const meses = []; const d = new Date(); d.setDate(1);
+  for (let i = 11; i >= 0; i--) { const m = new Date(d.getFullYear(), d.getMonth() - i, 1); meses.push(`${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`); }
+  const ls = daFaz(db.lanc).filter(l => l.pago);
+  const v = meses.map(m => ({ rec: ls.filter(l => l.tipo === "rec" && l.data.startsWith(m)).reduce((s, l) => s + l.valor, 0), desp: ls.filter(l => l.tipo === "desp" && l.data.startsWith(m)).reduce((s, l) => s + l.valor, 0) }));
+  const max = Math.max(...v.flatMap(x => [x.rec, x.desp]), 1);
+  if (!v.some(x => x.rec || x.desp)) return `<div class="sub">Sem lançamentos pagos nos últimos 12 meses.</div>`;
+  return `<div class="fluxo">${v.map((x, i) => `<div class="m" title="${meses[i].slice(5)}/${meses[i].slice(2, 4)} · receitas ${brl(x.rec)} · despesas ${brl(x.desp)}"><div style="height:${x.rec / max * 100}%;background:var(--sucesso)"></div><div style="height:${x.desp / max * 100}%;background:var(--perigo)"></div></div>`).join("")}</div>
+    <div class="fluxo-rot">${meses.map(m => `<span>${m.slice(5)}</span>`).join("")}</div>
+    <div class="legenda"><span><i style="background:var(--sucesso)"></i>Receitas</span><span><i style="background:var(--perigo)"></i>Despesas</span></div>`;
+}
+function resultadoAtividades() {
+  const fin = resumoFin(somaDias(hoje(), -365));
+  const por = {};
+  fin.ls.forEach(l => { const k = l.centro || "geral"; por[k] ||= { rec: 0, desp: 0 }; por[k][l.tipo] += l.valor; });
+  const ks = Object.keys(por);
+  if (!ks.length) return `<div class="sub">Sem lançamentos pagos nos últimos 12 meses.</div>`;
+  return `<table><thead><tr><th>Atividade</th><th class="num">Receitas</th><th class="num">Despesas</th><th class="num">Resultado</th></tr></thead><tbody>
+    ${ks.map(k => `<tr><td>${esc(nomeCentro(k))}</td><td class="num">${brl(por[k].rec)}</td><td class="num">${brl(por[k].desp)}</td><td class="num ${cls(por[k].rec - por[k].desp)}"><b>${brl(por[k].rec - por[k].desp)}</b></td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${brl(fin.rec)}</td><td class="num">${brl(fin.desp)}</td><td class="num ${cls(fin.res)}">${brl(fin.res)}</td></tr></tfoot></table>
+    <div class="sub" style="margin-top:8px">É o caixa. No rebanho, a valorização dos animais que continuam na fazenda não aparece aqui: veja o valor do rebanho em 🐂 Rebanho.</div>`;
+}
+
+/* ---------------- 🐂 REBANHO ---------------- */
+function vRebanho() {
+  const rb = resumoRebanho(), f = F();
+  const porCat = {}; rb.lotes.forEach(x => porCat[x.l.categoria] = (porCat[x.l.categoria] || 0) + x.s.qtd);
+  const maxC = Math.max(...Object.values(porCat), 1);
+  const movs = db.movs.filter(m => rb.lotes.some(x => x.l.id === m.loteId)).sort((a, b) => b.data.localeCompare(a.data) || (b.criado || 0) - (a.criado || 0)).slice(0, 40);
+  const nomeLote = id => db.lotes.find(l => l.id === id)?.nome || "—";
+  conteudo.innerHTML = `
+    <div class="kpis">
+      <div class="card"><h3>Cabeças</h3><div class="valor">${num(rb.cab, 0)}</div><div class="nota">${rb.lotes.filter(x => x.s.qtd).length} lote(s)</div></div>
+      <div class="card"><h3>Valor do rebanho</h3><div class="valor">${brl(rb.valor)}</div><div class="nota">${db.cfg.arroba.valor ? `arroba ${brl2(db.cfg.arroba.valor)}` : "informe a cotação da arroba"}</div></div>
+      <div class="card"><h3>Lotação</h3><div class="valor">${rb.lotacao != null ? num(rb.lotacao, 2) : "—"}</div><div class="nota">UA/ha · ${num(rb.ua, 0)} UA</div></div>
+      <div class="card"><h3>Ganho médio diário</h3><div class="valor">${rb.gmd != null ? num(rb.gmd, 3) + " kg" : "—"}</div><div class="nota">entre as 2 últimas pesagens</div></div>
+      <div class="card"><h3>Mortalidade · natalidade</h3><div class="valor">${pct(rb.mortalidade)} · ${pct(rb.natalidade, 0)}</div><div class="nota">12 meses · ${rb.mortes} morte(s), ${rb.nasc} nasc.</div></div>
+    </div>
+    <div class="g21">
+      <div class="card">
+        <h2>Lotes <span style="display:flex;gap:6px"><button class="btn secundario" id="btnMov" style="padding:5px 12px;font-size:13px">+ Movimentação</button><button class="btn" id="btnLote" style="padding:5px 12px;font-size:13px">+ Lote</button></span></h2>
+        ${rb.lotes.length ? `<div class="tabela-wrap"><table><thead><tr><th>Lote</th><th>Categoria</th><th>Pasto</th><th class="num">Cab.</th><th class="num">Peso médio</th><th class="num">@/cab</th><th class="num">GMD</th><th class="num">Valor</th></tr></thead><tbody>
+          ${rb.lotes.sort((a, b) => b.s.qtd - a.s.qtd).map(({ l, s }) => `<tr class="clic" data-lote="${l.id}" style="${s.qtd ? "" : "opacity:.5"}">
+            <td class="nome">${esc(l.nome)}</td><td><span class="badge" style="color:${CAT_COR[l.categoria]}">${CATEGORIAS[l.categoria]}</span></td><td class="sub">${esc(l.pasto || "")}</td>
+            <td class="num">${num(s.qtd, 0)}</td><td class="num">${s.peso ? num(s.peso, 0) + " kg" : "—"}<div class="sub">${s.dataPeso ? dataBR(s.dataPeso) : ""}</div></td>
+            <td class="num">${s.peso ? num(s.arrobasCab, 1) : "—"}</td><td class="num ${cls(s.gmd)}">${s.gmd != null ? num(s.gmd, 3) : "—"}</td>
+            <td class="num">${brl(s.valor)}<div class="sub">${s.valorCab ? brl(s.valorCab) + "/cab" : ""}</div></td></tr>`).join("")}
+          </tbody><tfoot><tr><td colspan="3">Total</td><td class="num">${num(rb.cab, 0)}</td><td colspan="3"></td><td class="num">${brl(rb.valor)}</td></tr></tfoot></table></div>`
+          : `<div class="vazio-p">Nenhum lote. Crie um lote para cada grupo de animais (ex.: "Vacas de cria", "Bezerros 2026", "Boi magro – pasto 3") com a quantidade e o peso atuais.</div>`}
+      </div>
+      <div class="card"><h2>Por categoria</h2>
+        ${Object.keys(porCat).length ? `<div class="barras-h">${Object.entries(porCat).filter(([, q]) => q).sort((a, b) => b[1] - a[1]).map(([c, q]) => `<div class="l"><span>${CATEGORIAS[c]}</span><div class="t"><div style="width:${q / maxC * 100}%;background:${CAT_COR[c]}"></div></div><span class="num">${num(q, 0)} cab · ${pct(q / rb.cab, 0)}</span></div>`).join("")}</div>` : `<div class="sub">—</div>`}
+        <div class="sub" style="margin-top:10px">Valor por cabeça = peso × ${num(db.cfg.rendimento, 0)}% ÷ 15 × arroba${db.cfg.bezerro.valor ? `; bezerros pelo valor de ${brl(db.cfg.bezerro.valor)}/cab` : ""}. Dá para definir um valor próprio no lote.</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Movimentações recentes</h2>
+      ${movs.length ? `<div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Lote</th><th class="num">Cab.</th><th class="num">Peso médio</th><th class="num">Valor</th><th>Obs.</th><th></th></tr></thead><tbody>
+        ${movs.map(m => `<tr><td>${dataBR(m.data)}</td><td>${TIPOS_MOV[m.tipo]}${m.tipo === "transferencia" ? ` → ${esc(nomeLote(m.destinoId))}` : ""}</td><td>${esc(nomeLote(m.loteId))}</td>
+          <td class="num ${SINAL_MOV[m.tipo] > 0 ? "verde" : SINAL_MOV[m.tipo] < 0 && m.tipo !== "transferencia" ? "vermelho" : ""}">${m.tipo === "pesagem" ? "" : (SINAL_MOV[m.tipo] > 0 ? "+" : "−") + num(m.qtd, 0)}</td>
+          <td class="num">${m.peso ? num(m.peso, 0) + " kg" : ""}</td><td class="num">${m.valor ? brl(m.valor) : ""}</td><td class="sub">${esc(m.obs || "")}</td>
+          <td><button class="lnk" data-delmov="${m.id}" title="Excluir">✕</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="sub">Nenhuma movimentação.</div>`}
+    </div>`;
+  btnLote.onclick = () => editarLote(null);
+  btnMov.onclick = () => novaMov();
+  conteudo.querySelectorAll("[data-lote]").forEach(r => r.onclick = () => editarLote(db.lotes.find(l => l.id === r.dataset.lote)));
+  conteudo.querySelectorAll("[data-delmov]").forEach(b => b.onclick = () => {
+    const m = db.movs.find(x => x.id === b.dataset.delmov);
+    if (!confirm(`Excluir esta movimentação (${TIPOS_MOV[m.tipo]})?${m.lancId ? " O lançamento financeiro ligado a ela também será excluído." : ""}`)) return;
+    db.movs = db.movs.filter(x => x.id !== m.id); if (m.lancId) db.lanc = db.lanc.filter(l => l.id !== m.lancId); salvar(); render();
+  });
+}
+function editarLote(l) {
+  const campos = [
+    { k: "nome", r: "Nome do lote", obrig: true, full: true, ph: "Ex.: Boi magro – pasto 3" },
+    { k: "categoria", r: "Categoria", t: "select", o: CATEGORIAS }, { k: "pasto", r: "Pasto / piquete" },
+    { k: "valorCab", r: "Valor próprio por cabeça (R$)", t: "number", ajuda: "Opcional. Vazio = calculado pela arroba." }, { k: "raca", r: "Raça", ph: "Nelore" },
+  ];
+  if (!l) campos.push(
+    { k: "qtd", r: "Quantidade atual (cabeças)", t: "number", obrig: true }, { k: "peso", r: "Peso médio atual (kg)", t: "number" },
+    { k: "data", r: "Data", t: "date", padrao: hoje() }, { k: "custo", r: "Quanto custaram (R$ total)", t: "number", ajuda: "Opcional, se foram comprados agora: vira uma despesa." });
+  campos.push({ k: "obs", r: "Observações", t: "textarea", full: true });
+  const s = l ? estadoLote(l) : null;
+  formulario({
+    titulo: l ? `Lote: ${l.nome}` : "Novo lote", obj: l || { categoria: "boi" }, campos,
+    sub: l ? `${num(s.qtd, 0)} cabeças · ${s.peso ? num(s.peso, 0) + " kg" : "sem peso"} · ${brl(s.valor)}. Para mudar a quantidade ou o peso, use <b>+ Movimentação</b>.` : "Depois, compras, vendas, nascimentos, mortes e pesagens entram como movimentações.",
+    salvar: o => {
+      if (l) { Object.assign(l, { nome: o.nome, categoria: o.categoria, pasto: o.pasto, valorCab: o.valorCab, raca: o.raca, obs: o.obs }); return; }
+      const n = { id: uid(), fazendaId: db.atual, nome: o.nome, categoria: o.categoria, pasto: o.pasto, valorCab: o.valorCab, raca: o.raca, obs: o.obs };
+      db.lotes.push(n);
+      const mov = { id: uid(), criado: Date.now(), loteId: n.id, data: o.data || hoje(), tipo: o.custo ? "compra" : "inicial", qtd: o.qtd || 0, peso: o.peso, valor: o.custo };
+      if (o.custo) mov.lancId = criarLanc({ data: mov.data, tipo: "desp", centro: "rebanho", cat: "Compra de animais", desc: `Compra: ${o.qtd} cab · ${o.nome}`, valor: o.custo, pago: true });
+      db.movs.push(mov);
+    },
+    excluir: l && (() => { db.movs = db.movs.filter(m => m.loteId !== l.id); db.lotes = db.lotes.filter(x => x.id !== l.id); }),
+  });
+}
+function novaMov(loteId) {
+  const lotes = daFaz(db.lotes);
+  if (!lotes.length) return alert("Crie um lote primeiro.");
+  const opsLote = Object.fromEntries(lotes.map(l => [l.id, `${l.nome} (${num(estadoLote(l).qtd, 0)} cab)`]));
+  const tipos = { compra: "Compra", venda: "Venda", nascimento: "Nascimento", morte: "Morte", pesagem: "Pesagem", transferencia: "Transferência para outro lote" };
+  const el = formulario({
+    titulo: "Nova movimentação do rebanho", obj: { loteId: loteId || lotes[0].id, tipo: "pesagem", data: hoje() },
+    campos: [
+      { k: "tipo", r: "Tipo", t: "select", o: tipos }, { k: "data", r: "Data", t: "date" },
+      { k: "loteId", r: "Lote", t: "select", o: opsLote, full: true },
+      { k: "destinoId", r: "Lote de destino", t: "select", o: opsLote, full: true },
+      { k: "qtd", r: "Cabeças", t: "number" }, { k: "peso", r: "Peso médio (kg/cab)", t: "number" },
+      { k: "valor", r: "Valor total (R$)", t: "number", ajuda: "Compra ou venda: entra no financeiro." },
+      { k: "pago", r: "Já foi pago / recebido", t: "check", padrao: true },
+      { k: "venc", r: "Vencimento (se ainda não pagou/recebeu)", t: "date" },
+      { k: "obs", r: "Observação", full: true, ph: "Ex.: frigorífico, comprador, causa da morte" },
+    ],
+    salvar: o => {
+      const lote = db.lotes.find(l => l.id === o.loteId), s = estadoLote(lote);
+      if (o.tipo !== "pesagem" && !(o.qtd > 0)) return alert("Informe a quantidade de cabeças."), false;
+      if (o.tipo === "pesagem" && !(o.peso > 0)) return alert("Informe o peso médio."), false;
+      if (["venda", "morte", "transferencia"].includes(o.tipo) && o.qtd > s.qtd) return alert(`O lote tem só ${s.qtd} cabeças.`), false;
+      if (o.tipo === "transferencia" && o.destinoId === o.loteId) return alert("Escolha um lote de destino diferente."), false;
+      const m = { id: uid(), criado: Date.now(), loteId: o.loteId, data: o.data || hoje(), tipo: o.tipo, qtd: o.tipo === "pesagem" ? 0 : o.qtd, peso: o.peso, valor: o.valor, obs: o.obs };
+      if (o.tipo === "transferencia") { m.destinoId = o.destinoId; m.peso ||= s.peso; }
+      if (o.tipo === "venda" && o.valor && o.peso) m.obs = (m.obs ? m.obs + " · " : "") + `${brl2(o.valor / (o.qtd * o.peso * db.cfg.rendimento / 100 / 15))}/@`;
+      if (["compra", "venda"].includes(o.tipo) && o.valor) m.lancId = criarLanc({ data: m.data, venc: o.pago ? "" : (o.venc || m.data), tipo: o.tipo === "venda" ? "rec" : "desp", centro: "rebanho",
+        cat: o.tipo === "venda" ? "Venda de animais" : "Compra de animais", desc: `${o.tipo === "venda" ? "Venda" : "Compra"}: ${o.qtd} cab · ${lote.nome}${o.obs ? " · " + o.obs : ""}`, valor: o.valor, pago: o.pago });
+      db.movs.push(m);
+    },
+  });
+  // mostra só os campos que fazem sentido para o tipo
+  const ajustar = () => {
+    const t = el.querySelector('[data-k="tipo"]').value, show = (k, v) => el.querySelector(`[data-k="${k}"]`).closest("label").style.display = v ? "" : "none";
+    show("destinoId", t === "transferencia"); show("qtd", t !== "pesagem"); show("valor", ["compra", "venda"].includes(t));
+    show("pago", ["compra", "venda"].includes(t)); show("venc", ["compra", "venda"].includes(t)); show("peso", t !== "morte");
+  };
+  el.querySelector('[data-k="tipo"]').onchange = ajustar; ajustar();
+}
+
+/* ---------------- 💸 FINANCEIRO ---------------- */
+let filtroFin = { tipo: "todos", centro: "todos", periodo: "12m" };
+function criarLanc(o) { const l = { id: uid(), fazendaId: db.atual, ...o }; db.lanc.push(l); return l.id; }
+function centrosOpts() {
+  return { ...CENTROS_FIXOS };
+}
+function vFinanceiro() {
+  const h = hoje(), ini = { "30d": somaDias(h, -30), "12m": somaDias(h, -365), ano: `${new Date().getFullYear()}-01-01`, tudo: "0000" }[filtroFin.periodo];
+  const ls = daFaz(db.lanc).filter(l => (l.pago ? l.data : (l.venc || l.data)) >= ini || !l.pago)
+    .filter(l => filtroFin.tipo === "todos" || (filtroFin.tipo === "apagar" ? !l.pago && l.tipo === "desp" : filtroFin.tipo === "areceber" ? !l.pago && l.tipo === "rec" : l.tipo === filtroFin.tipo))
+    .filter(l => filtroFin.centro === "todos" || l.centro === filtroFin.centro)
+    .sort((a, b) => (b.venc || b.data).localeCompare(a.venc || a.data));
+  const pagos = ls.filter(l => l.pago), rec = pagos.filter(l => l.tipo === "rec").reduce((s, l) => s + l.valor, 0), desp = pagos.filter(l => l.tipo === "desp").reduce((s, l) => s + l.valor, 0);
+  const aPagar = daFaz(db.lanc).filter(l => !l.pago && l.tipo === "desp").reduce((s, l) => s + l.valor, 0), aRec = daFaz(db.lanc).filter(l => !l.pago && l.tipo === "rec").reduce((s, l) => s + l.valor, 0);
+  const porCat = {}; pagos.filter(l => l.tipo === "desp").forEach(l => porCat[l.cat] = (porCat[l.cat] || 0) + l.valor);
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]), maxC = cats[0]?.[1] || 1;
+  const chips = (grupo, ops) => Object.entries(ops).map(([k, n]) => `<button class="chip ${filtroFin[grupo] === k ? "ativo" : ""}" data-g="${grupo}" data-f="${k}">${esc(n)}</button>`).join("");
+  conteudo.innerHTML = `
+    <div class="kpis">
+      <div class="card"><h3>Receitas</h3><div class="valor verde">${brl(rec)}</div><div class="nota">no período, pagas</div></div>
+      <div class="card"><h3>Despesas</h3><div class="valor vermelho">${brl(desp)}</div><div class="nota">no período, pagas</div></div>
+      <div class="card"><h3>Resultado</h3><div class="valor ${cls(rec - desp)}">${brl(rec - desp)}</div><div class="nota">${rec ? "margem " + pct((rec - desp) / rec, 0) : ""}</div></div>
+      <div class="card"><h3>A pagar</h3><div class="valor amarelo">${brl(aPagar)}</div><div class="nota">todas as contas em aberto</div></div>
+      <div class="card"><h3>A receber</h3><div class="valor">${brl(aRec)}</div><div class="nota">vendas a prazo</div></div>
+    </div>
+    <div class="g21">
+      <div class="card">
+        <h2>Lançamentos <span style="display:flex;gap:6px"><button class="btn secundario" id="btnRec" style="padding:5px 12px;font-size:13px">+ Receita</button><button class="btn" id="btnDesp" style="padding:5px 12px;font-size:13px">+ Despesa</button></span></h2>
+        <div class="barra" style="margin-bottom:6px">${chips("periodo", { "30d": "30 dias", "12m": "12 meses", ano: `Ano ${new Date().getFullYear()}`, tudo: "Tudo" })}</div>
+        <div class="barra" style="margin-bottom:6px">${chips("tipo", { todos: "Todos", rec: "Receitas", desp: "Despesas", apagar: "A pagar", areceber: "A receber" })}</div>
+        <div class="barra">${chips("centro", { todos: "Todas as atividades", ...centrosOpts() })}</div>
+        ${ls.length ? `<div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Atividade</th><th>Categoria</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
+          ${ls.map(l => { const d = l.venc || l.data, venc = !l.pago && d < h; return `<tr class="clic" data-lanc="${l.id}">
+            <td>${dataBR(l.pago ? l.data : d)}</td><td>${esc(l.desc)}${l.forn ? `<div class="sub">${esc(l.forn)}</div>` : ""}</td><td class="sub">${esc(nomeCentro(l.centro))}</td><td class="sub">${esc(l.cat)}</td>
+            <td class="num ${l.tipo === "rec" ? "verde" : ""}">${l.tipo === "rec" ? "+" : "−"}${brl2(l.valor)}</td>
+            <td>${l.pago ? `<span class="sub">${l.tipo === "rec" ? "recebido" : "pago"}</span>` : `<span class="${venc ? "vermelho" : "amarelo"}" style="font-size:12px">${venc ? "vencido" : "vence"} ${dataBR(d)}</span>`}</td></tr>`; }).join("")}
+          </tbody></table></div>` : `<div class="vazio-p">Nenhum lançamento neste filtro.</div>`}
+      </div>
+      <div>
+        <div class="card"><h2>Despesas por categoria</h2>
+          ${cats.length ? `<div class="barras-h">${cats.map(([c, v]) => `<div class="l"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c)}">${esc(c)}</span><div class="t"><div style="width:${v / maxC * 100}%;background:var(--perigo)"></div></div><span class="num">${brl(v)} <span class="sub">${pct(v / desp, 0)}</span></span></div>`).join("")}</div>` : `<div class="sub">—</div>`}
+        </div>
+        <div class="card" style="margin-top:14px"><h2>Fluxo de caixa · 12 meses</h2>${graficoFluxo()}</div>
+      </div>
+    </div>`;
+  conteudo.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { filtroFin[b.dataset.g] = b.dataset.f; render(); });
+  btnRec.onclick = () => editarLanc(null, "rec");
+  btnDesp.onclick = () => editarLanc(null, "desp");
+  conteudo.querySelectorAll("[data-lanc]").forEach(r => r.onclick = () => editarLanc(db.lanc.find(l => l.id === r.dataset.lanc)));
+}
+function editarLanc(l, tipo) {
+  tipo = l?.tipo || tipo;
+  const cats = tipo === "rec" ? CAT_REC : CAT_DESP;
+  const mov = l && db.movs.find(m => m.lancId === l.id);
+  formulario({
+    titulo: `${l ? "Editar" : "Nova"} ${tipo === "rec" ? "receita" : "despesa"}`, obj: l || { data: hoje(), pago: true, centro: filtroFin.centro !== "todos" ? filtroFin.centro : "rebanho", cat: cats[0] },
+    sub: mov ? "Ligado a uma movimentação do rebanho. Para excluir, exclua a movimentação em 🐂 Rebanho." : "",
+    campos: [
+      { k: "desc", r: "Descrição", obrig: true, full: true, ph: tipo === "rec" ? "Ex.: Venda de 30 bois – frigorífico" : "Ex.: 60 sacos de sal mineral" },
+      { k: "valor", r: "Valor (R$)", t: "number", obrig: true }, { k: "data", r: "Data", t: "date" },
+      { k: "centro", r: "Atividade", t: "select", o: centrosOpts() }, { k: "cat", r: "Categoria", t: "select", o: Object.fromEntries(cats.map(c => [c, c])) },
+      { k: "forn", r: tipo === "rec" ? "Cliente" : "Fornecedor", lista: "fornFaz" },
+      { k: "pago", r: tipo === "rec" ? "Já recebido" : "Já pago", t: "check" },
+      { k: "venc", r: "Vencimento (se ainda não pagou)", t: "date" },
+    ],
+    extra: `<datalist id="fornFaz">${[...new Set(db.lanc.map(x => x.forn).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join("")}</datalist>`,
+    salvar: o => {
+      if (!o.pago && !o.venc) o.venc = o.data;
+      if (l) Object.assign(l, o); else criarLanc({ tipo, ...o });
+      if (mov) mov.valor = o.valor;
+    },
+    excluir: l && !mov && (() => { db.lanc = db.lanc.filter(x => x.id !== l.id); }),
+  });
+}
+
+/* ---------------- 🏛️ PATRIMÔNIO ---------------- */
+function vPatrimonio() {
+  const f = F(), p = patrimonio(), fin = resumoFin(somaDias(hoje(), -365)), taxaAno = Math.pow(1 + db.cfg.taxa / 100, 12) - 1;
+  const ativos = daFaz(db.ativos).sort((a, b) => (b.valor || 0) - (a.valor || 0));
+  const partes = [["Terra", p.terra, "#3ecf8e"], ["Rebanho", p.reb, "#5b8cff"], ["Benfeitorias", p.benf, "#f5b14c"], ["Máquinas e veículos", p.maq, "#b07cff"], ["Outros", p.outros, "#9aa3b2"]].filter(x => x[1]);
+  const rent = p.total ? fin.res / p.total : null;
+  conteudo.innerHTML = `
+    <div class="g21">
+      <div class="card"><h2>Bens da fazenda <button class="btn" id="btnAtivo" style="padding:5px 12px;font-size:13px">+ Bem</button></h2>
+        <table><thead><tr><th>Bem</th><th>Tipo</th><th class="num">Ano</th><th class="num">Valor atual</th></tr></thead><tbody>
+          <tr><td class="nome">Terra · ${num(f.areaTotal, 0)} ha × ${brl(f.valorHa)}/ha</td><td class="sub">Terra</td><td></td><td class="num">${f.arrendada ? `<span class="sub">arrendada</span>` : brl(p.terra)}</td></tr>
+          <tr><td class="nome">Rebanho · ${num(resumoRebanho().cab, 0)} cabeças</td><td class="sub">Rebanho</td><td></td><td class="num">${brl(p.reb)}</td></tr>
+          ${ativos.map(a => `<tr class="clic" data-ativo="${a.id}"><td class="nome">${esc(a.nome)}${a.obs ? `<div class="sub">${esc(a.obs)}</div>` : ""}</td><td class="sub">${TIPOS_ATIVO[a.tipo]}</td><td class="num">${a.ano || ""}</td><td class="num">${brl(a.valor)}</td></tr>`).join("")}
+        </tbody><tfoot><tr><td colspan="3">Patrimônio total</td><td class="num">${brl(p.total)}</td></tr></tfoot></table>
+        ${!f.valorHa ? `<div class="nota-box alerta" style="margin-top:10px">Informe o valor da terra por hectare nos dados da fazenda (✎).</div>` : ""}
+      </div>
+      <div>
+        <div class="card"><h2>Composição</h2>
+          ${p.total ? `<div class="barras-h">${partes.map(([n, v, c]) => `<div class="l"><span>${n}</span><div class="t"><div style="width:${v / p.total * 100}%;background:${c}"></div></div><span class="num">${brl(v)} <span class="sub">${pct(v / p.total, 0)}</span></span></div>`).join("")}</div>` : `<div class="sub">—</div>`}
+        </div>
+        <div class="card" style="margin-top:14px"><h2>Rentabilidade · 12 meses</h2>
+          <div class="calc-linha"><span>Resultado de caixa</span><span class="${cls(fin.res)}">${brl(fin.res)}</span></div>
+          <div class="calc-linha"><span>Patrimônio</span><span>${brl(p.total)}</span></div>
+          <div class="calc-linha total"><span>Rentabilidade ao ano</span><span class="${rent > taxaAno ? "verde" : "amarelo"}">${pct(rent)}</span></div>
+          <div class="calc-linha"><span class="sub">Aplicação financeira (${num(db.cfg.taxa)}% a.m.)</span><span class="sub">${pct(taxaAno)}</span></div>
+          <div class="calc-linha"><span class="sub">Rendimento da aplicação sobre o patrimônio</span><span class="sub">${brl(p.total * taxaAno)}</span></div>
+          ${f.areaTotal ? `<div class="calc-linha"><span class="sub">Resultado por hectare</span><span class="sub">${brl(fin.res / f.areaTotal)}/ha</span></div>` : ""}
+          <div class="sub" style="margin-top:8px">Não inclui a valorização da terra nem a do rebanho que continua na fazenda.</div>
+        </div>
+      </div>
+    </div>`;
+  btnAtivo.onclick = () => editarAtivo(null);
+  conteudo.querySelectorAll("[data-ativo]").forEach(r => r.onclick = () => editarAtivo(db.ativos.find(a => a.id === r.dataset.ativo)));
+}
+function editarAtivo(a) {
+  formulario({
+    titulo: a ? a.nome : "Novo bem", obj: a || { tipo: "maquina" },
+    campos: [
+      { k: "nome", r: "Descrição", obrig: true, full: true, ph: "Ex.: Trator MF 4275, curral, casa sede, cerca 5 km" },
+      { k: "tipo", r: "Tipo", t: "select", o: Object.fromEntries(Object.entries(TIPOS_ATIVO).filter(([k]) => k !== "terra")) },
+      { k: "ano", r: "Ano", t: "number" }, { k: "valor", r: "Valor atual de mercado (R$)", t: "number", obrig: true },
+      { k: "valorCompra", r: "Valor de compra (R$)", t: "number" }, { k: "obs", r: "Observações", full: true },
+    ],
+    salvar: o => { if (a) Object.assign(a, o); else db.ativos.push({ id: uid(), fazendaId: db.atual, ...o }); },
+    excluir: a && (() => { db.ativos = db.ativos.filter(x => x.id !== a.id); }),
+  });
+}
+
+/* ---------------- 💉 MANEJO ---------------- */
+let filtroMan = "pendentes";
+function vManejo() {
+  const h = hoje(), ms = daFaz(db.manejos).filter(m => filtroMan === "todos" || (filtroMan === "pendentes" ? !m.feito : m.feito))
+    .sort((a, b) => filtroMan === "feitos" ? b.data.localeCompare(a.data) : a.data.localeCompare(b.data));
+  conteudo.innerHTML = `
+    <div class="card"><h2>Agenda de manejo <span style="display:flex;gap:6px"><button class="btn secundario" id="btnSugestoes" style="padding:5px 12px;font-size:13px">📅 Calendário sugerido</button><button class="btn" id="btnManejo" style="padding:5px 12px;font-size:13px">+ Manejo</button></span></h2>
+      <div class="barra">${[["pendentes", "Pendentes"], ["feitos", "Feitos"], ["todos", "Todos"]].map(([k, n]) => `<button class="chip ${filtroMan === k ? "ativo" : ""}" data-fm="${k}">${n}</button>`).join("")}</div>
+      ${ms.length ? `<table><thead><tr><th>Data</th><th>Manejo</th><th>Lote</th><th>Detalhes</th><th></th></tr></thead><tbody>
+        ${ms.map(m => `<tr class="clic" data-man="${m.id}"><td><span class="${!m.feito && m.data < h ? "vermelho" : !m.feito && m.data <= somaDias(h, 7) ? "amarelo" : ""}">${dataBR(m.data)}</span></td>
+          <td class="nome">${esc(m.tipo)}</td><td>${esc(db.lotes.find(l => l.id === m.loteId)?.nome || "Todo o rebanho")}</td><td class="sub">${esc(m.desc || "")}</td>
+          <td>${m.feito ? `<span class="verde">✔ feito</span>` : `<button class="lnk azul" data-ok="${m.id}">✔ marcar feito</button>`}</td></tr>`).join("")}</tbody></table>`
+        : `<div class="vazio-p">Nenhum manejo ${filtroMan === "feitos" ? "feito" : "pendente"}. Use <b>📅 Calendário sugerido</b> para criar a agenda básica do ano.</div>`}
+      <div class="sub" style="margin-top:10px">Confirme o calendário sanitário com o médico-veterinário e as exigências do INDEA-MT.</div>
+    </div>`;
+  conteudo.querySelectorAll("[data-fm]").forEach(b => b.onclick = () => { filtroMan = b.dataset.fm; render(); });
+  conteudo.querySelectorAll("[data-ok]").forEach(b => b.onclick = ev => { ev.stopPropagation(); db.manejos.find(m => m.id === b.dataset.ok).feito = true; salvar(); render(); });
+  conteudo.querySelectorAll("[data-man]").forEach(r => r.onclick = () => editarManejo(db.manejos.find(m => m.id === r.dataset.man)));
+  btnManejo.onclick = () => editarManejo(null);
+  btnSugestoes.onclick = calendarioSugerido;
+}
+function editarManejo(m) {
+  const lotes = { "": "Todo o rebanho", ...Object.fromEntries(daFaz(db.lotes).map(l => [l.id, l.nome])) };
+  formulario({
+    titulo: m ? m.tipo : "Novo manejo", obj: m || { data: hoje(), tipo: TIPOS_MANEJO[0], loteId: "" },
+    campos: [
+      { k: "tipo", r: "Manejo", t: "select", o: Object.fromEntries(TIPOS_MANEJO.map(t => [t, t])) }, { k: "data", r: "Data", t: "date", obrig: true },
+      { k: "loteId", r: "Lote", t: "select", o: lotes, full: true },
+      { k: "desc", r: "Detalhes", full: true, ph: "Produto, dose, responsável…" }, { k: "feito", r: "Já foi feito", t: "check" },
+      ...(!m ? [{ k: "repetir", r: "Repetir a cada (dias)", t: "number", ajuda: "Opcional. Cria as próximas datas por 1 ano." }] : []),
+    ],
+    salvar: o => {
+      const rep = o.repetir; delete o.repetir;
+      if (m) { Object.assign(m, o); return; }
+      db.manejos.push({ id: uid(), fazendaId: db.atual, ...o });
+      if (rep > 0) for (let d = somaDias(o.data, rep); d <= somaDias(o.data, 365); d = somaDias(d, rep)) db.manejos.push({ id: uid(), fazendaId: db.atual, ...o, data: d, feito: false });
+    },
+    excluir: m && (() => { db.manejos = db.manejos.filter(x => x.id !== m.id); }),
+  });
+}
+function calendarioSugerido() {
+  const ano = new Date().getFullYear(), prox = (mes, dia = 10) => { let d = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`; return d < hoje() ? `${ano + 1}${d.slice(4)}` : d; };
+  const base = [
+    ["Vermifugação", prox(5), "Início da seca (maio)"], ["Vermifugação", prox(7), "Meio da seca (julho)"], ["Vermifugação", prox(9), "Fim da seca (setembro)"],
+    ["Vacinação", prox(5, 15), "Clostridioses (carbúnculo/manqueira) – reforço anual"], ["Vacinação", prox(11, 15), "Raiva (região de risco) – anual"],
+    ["Brucelose (bezerras 3 a 8 meses)", prox(4), "Vacinação obrigatória das fêmeas – comprovar no INDEA"], ["Brucelose (bezerras 3 a 8 meses)", prox(10), "Segunda rodada do ano"],
+    ["Estação de monta", prox(11, 1), "Início (nov a fev)"], ["Diagnóstico de prenhez", prox(4, 20), "60 dias após o fim da estação de monta"],
+    ["Desmama", prox(5, 20), "Bezerros com 7 a 8 meses"], ["Suplementação", prox(6, 1), "Proteinado na seca (jun a out)"], ["Pesagem", prox(5, 5), "Pesagem de entrada da seca"], ["Pesagem", prox(11, 5), "Pesagem de entrada das águas"],
+  ];
+  const novos = base.filter(([t, d]) => !daFaz(db.manejos).some(m => m.tipo === t && m.data === d));
+  if (!novos.length) return alert("O calendário sugerido já está na agenda.");
+  if (!confirm(`Incluir ${novos.length} manejos do calendário básico de gado de corte no Cerrado?\n\n${novos.map(([t, d, x]) => `${dataBR(d)} · ${t} · ${x}`).join("\n")}\n\nDepois você ajusta ou exclui o que não usar.`)) return;
+  novos.forEach(([tipo, data, desc]) => db.manejos.push({ id: uid(), fazendaId: db.atual, tipo, data, desc, loteId: "", feito: false }));
+  salvar(); render();
+}
+
+render();
+</script>
+</body>
+</html>

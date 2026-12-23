@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Objetivos financeiros</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba:hover { color: var(--texto); }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+
+  .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); }
+
+  .objetivos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin-top: 16px; }
+  .obj { display: flex; flex-direction: column; gap: 10px; }
+  .obj.concluido { border-color: var(--sucesso); }
+  .obj-topo { display: flex; align-items: center; gap: 12px; }
+  .obj-ic { font-size: 30px; width: 48px; height: 48px; display: grid; place-items: center; background: var(--bg); border-radius: 12px; flex-shrink: 0; }
+  .obj-nome { font-weight: 600; font-size: 16px; }
+  .obj-prazo { font-size: 13px; color: var(--texto-2); }
+  .menu-obj { margin-left: auto; display: flex; gap: 2px; }
+  .menu-obj button { background: none; border: 0; cursor: pointer; opacity: .5; font-size: 15px; padding: 4px; }
+  .menu-obj button:hover { opacity: 1; }
+  .valores { display: flex; justify-content: space-between; align-items: baseline; }
+  .valores b { font-size: 22px; }
+  .trilho { height: 12px; background: var(--borda); border-radius: 4px; overflow: hidden; }
+  .preench { height: 100%; border-radius: 4px; background: var(--primaria); transition: width .3s; }
+  .obj.concluido .preench { background: var(--sucesso); }
+  .linha-info { display: flex; justify-content: space-between; font-size: 13px; color: var(--texto-2); }
+  .status { font-size: 13px; padding: 8px 10px; background: var(--bg); border-radius: 8px; }
+  .acoes-obj { display: flex; gap: 8px; }
+  .acoes-obj .btn { flex: 1; padding: 7px; font-size: 14px; }
+
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 22px; width: min(440px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog h2 { font-size: 17px; margin-bottom: 14px; }
+  dialog label { display: block; font-size: 13px; color: var(--texto-2); margin: 10px 0 4px; }
+  input, select { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%; }
+  .dlg-botoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .icones { display: flex; flex-wrap: wrap; gap: 6px; }
+  .icones span { font-size: 22px; cursor: pointer; padding: 4px 6px; border-radius: 8px; border: 2px solid transparent; }
+  .icones span.sel { border-color: var(--primaria); background: var(--bg); }
+  .hist td { padding: 6px 4px; border-top: 1px solid var(--borda); font-size: 14px; }
+  .hist { width: 100%; border-collapse: collapse; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba" href="financas.html?conta=pessoal">👤 Pessoal</a>
+    <a class="aba" href="financas.html?conta=familia">👨‍👩‍👧 Família</a>
+    <a class="aba ativa" href="objetivos-financeiros.html">🎯 Objetivos</a>
+  </div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">🎯 Objetivos financeiros</div>
+      <div class="subtitulo" style="margin:0">Acompanhe quanto falta e quanto guardar por mês para cada meta</div>
+    </div>
+    <button class="btn" id="btnNovo">+ Novo objetivo</button>
+  </div>
+
+  <div class="grade">
+    <div class="card"><h3>Total guardado</h3><div class="valor verde" id="rTotal">—</div><div class="nota" id="rTotalNota"></div></div>
+    <div class="card"><h3>Falta juntar</h3><div class="valor" id="rFalta">—</div><div class="nota" id="rFaltaNota"></div></div>
+    <div class="card"><h3>Guardar por mês</h3><div class="valor" id="rMensal">—</div><div class="nota">para cumprir todos os prazos</div></div>
+    <div class="card"><h3>Objetivos</h3><div class="valor" id="rQtd">—</div><div class="nota" id="rQtdNota"></div></div>
+  </div>
+
+  <div class="objetivos" id="lista"></div>
+  <div class="vazio" id="vazio" style="display:none;margin-top:16px">
+    <div class="icone">🎯</div>Nenhum objetivo ainda.<br>Clique em <b>+ Novo objetivo</b> para começar (ex.: reserva de emergência, viagem, carro).
+  </div>
+</div>
+
+<!-- Criar / editar objetivo -->
+<dialog id="dlgObj">
+  <h2 id="dlgTitulo">Novo objetivo</h2>
+  <label>Ícone</label>
+  <div class="icones" id="icones"></div>
+  <label>Nome</label>
+  <input id="oNome" placeholder="Ex.: Reserva de emergência">
+  <label>Valor da meta (R$)</label>
+  <input id="oMeta" type="number" min="1" step="0.01">
+  <label>Já tenho guardado (R$)</label>
+  <input id="oInicial" type="number" min="0" step="0.01" placeholder="0,00">
+  <label>Prazo (opcional)</label>
+  <input id="oPrazo" type="month">
+  <div class="dlg-botoes">
+    <button class="btn secundario" onclick="dlgObj.close()">Cancelar</button>
+    <button class="btn" id="oSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<!-- Aporte / retirada -->
+<dialog id="dlgAporte">
+  <h2 id="apTitulo">Guardar dinheiro</h2>
+  <label>Tipo</label>
+  <select id="apTipo"><option value="1">➕ Aporte (guardei)</option><option value="-1">➖ Retirada (usei)</option></select>
+  <label>Valor (R$)</label>
+  <input id="apValor" type="number" min="0.01" step="0.01">
+  <label>Data</label>
+  <input id="apData" type="date">
+  <label>Observação (opcional)</label>
+  <input id="apObs" placeholder="Ex.: 13º salário">
+  <div class="dlg-botoes">
+    <button class="btn secundario" onclick="dlgAporte.close()">Cancelar</button>
+    <button class="btn" id="apSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<!-- Histórico -->
+<dialog id="dlgHist" style="width:min(520px,92vw)">
+  <h2 id="hTitulo">Histórico</h2>
+  <div style="max-height:360px;overflow:auto"><table class="hist"><tbody id="hLista"></tbody></table></div>
+  <div class="dlg-botoes"><button class="btn" onclick="dlgHist.close()">Fechar</button></div>
+</dialog>
+
+<script>
+// Estrutura: [{ id, nome, icone, meta, prazo:"2027-06", criado:"2026-12-22", movimentos:[{id,data,valor,obs}] }]
+let objetivos = Store.get("objetivos", []);
+const salvar = () => Store.set("objetivos", objetivos);
+const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const ICONES = ["🛟", "✈️", "🚗", "🏠", "🎓", "💍", "👶", "💻", "📈", "🏖️", "🩺", "🎁", "🐶", "💰"];
+
+const guardado = o => o.movimentos.reduce((s, m) => s + m.valor, 0);
+function mesesAte(prazo) {
+  if (!prazo) return null;
+  const [a, m] = prazo.split("-").map(Number), d = new Date();
+  return (a - d.getFullYear()) * 12 + (m - 1 - d.getMonth()) + 1; // inclui o mês atual
+}
+function guardadoNoMes(o) {
+  const mes = hojeISO().slice(0, 7);
+  return o.movimentos.filter(m => m.data.slice(0, 7) === mes).reduce((s, m) => s + m.valor, 0);
+}
+
+function render() {
+  let total = 0, falta = 0, mensal = 0, concluidos = 0;
+  lista.innerHTML = objetivos.map(o => {
+    const g = guardado(o), f = Math.max(o.meta - g, 0), pct = Math.min(g / o.meta * 100, 100);
+    const meses = mesesAte(o.prazo), feito = g >= o.meta;
+    total += g; falta += f; if (feito) concluidos++;
+    let status, porMes = 0;
+    if (feito) status = `🎉 <b class="verde">Objetivo alcançado!</b>`;
+    else if (meses === null) status = `Sem prazo definido · faltam <b>${brl(f)}</b>`;
+    else if (meses <= 0) status = `⚠️ <b class="vermelho">Prazo vencido</b> · faltam ${brl(f)}`;
+    else {
+      porMes = f / meses; mensal += porMes;
+      const noMes = guardadoNoMes(o);
+      status = `Guarde <b>${brl(porMes)}/mês</b> por ${meses} ${meses === 1 ? "mês" : "meses"}`
+        + (noMes > 0 ? `<br><span class="${noMes >= porMes ? "verde" : "amarelo"}">${noMes >= porMes ? "✔" : "◔"} Este mês: ${brl(noMes)}</span>` : "");
+    }
+    const prazoTxt = o.prazo ? new Date(o.prazo + "-02").toLocaleDateString("pt-BR", { month: "short", year: "numeric" }) : "sem prazo";
+    return `<div class="card obj ${feito ? "concluido" : ""}">
+      <div class="obj-topo">
+        <div class="obj-ic">${o.icone}</div>
+        <div><div class="obj-nome">${esc(o.nome)}</div><div class="obj-prazo">📅 ${prazoTxt}</div></div>
+        <div class="menu-obj">
+          <button title="Histórico" onclick="historico('${o.id}')">📜</button>
+          <button title="Editar" onclick="editar('${o.id}')">✏️</button>
+          <button title="Excluir" onclick="excluir('${o.id}')">🗑️</button>
+        </div>
+      </div>
+      <div class="valores"><b>${brl(g)}</b><span class="nota">de ${brl(o.meta)}</span></div>
+      <div class="trilho"><div class="preench" style="width:${pct}%"></div></div>
+      <div class="linha-info"><span>${Math.floor(g / o.meta * 100)}% concluído</span><span>faltam ${brl(f)}</span></div>
+      <div class="status">${status}</div>
+      <div class="acoes-obj">
+        <button class="btn" onclick="aporte('${o.id}', 1)">➕ Guardar</button>
+        <button class="btn secundario" onclick="aporte('${o.id}', -1)">➖ Retirar</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  vazio.style.display = objetivos.length ? "none" : "block";
+  const metaTotal = objetivos.reduce((s, o) => s + o.meta, 0);
+  rTotal.textContent = brl(total);
+  rTotalNota.textContent = metaTotal ? `${Math.floor(total / metaTotal * 100)}% de ${brl(metaTotal)}` : "";
+  rFalta.textContent = brl(falta);
+  rFaltaNota.textContent = objetivos.length ? `em ${objetivos.length - concluidos} objetivo(s) em andamento` : "";
+  rMensal.textContent = brl(mensal);
+  rQtd.textContent = objetivos.length;
+  rQtdNota.textContent = `${concluidos} concluído(s)`;
+}
+
+/* ---- Criar / editar ---- */
+let editandoId = null, iconeSel = ICONES[0];
+function desenharIcones() {
+  icones.innerHTML = ICONES.map(i => `<span class="${i === iconeSel ? "sel" : ""}">${i}</span>`).join("");
+}
+icones.onclick = e => { if (e.target.tagName === "SPAN") { iconeSel = e.target.textContent; desenharIcones(); } };
+
+btnNovo.onclick = () => {
+  editandoId = null; iconeSel = ICONES[0];
+  dlgTitulo.textContent = "Novo objetivo";
+  oNome.value = oMeta.value = oInicial.value = oPrazo.value = "";
+  oInicial.parentElement; oInicial.style.display = oInicial.previousElementSibling.style.display = "";
+  desenharIcones(); dlgObj.showModal(); oNome.focus();
+};
+function editar(id) {
+  const o = objetivos.find(x => x.id === id);
+  editandoId = id; iconeSel = o.icone;
+  dlgTitulo.textContent = "Editar objetivo";
+  oNome.value = o.nome; oMeta.value = o.meta; oPrazo.value = o.prazo || "";
+  oInicial.style.display = oInicial.previousElementSibling.style.display = "none"; // saldo se ajusta via aporte/retirada
+  desenharIcones(); dlgObj.showModal();
+}
+oSalvar.onclick = () => {
+  const nome = oNome.value.trim(), meta = parseFloat(oMeta.value);
+  if (!nome || !(meta > 0)) return alert("Preencha o nome e o valor da meta.");
+  if (editandoId) Object.assign(objetivos.find(x => x.id === editandoId), { nome, meta, prazo: oPrazo.value, icone: iconeSel });
+  else {
+    const ini = parseFloat(oInicial.value);
+    objetivos.push({ id: uid(), nome, meta, prazo: oPrazo.value, icone: iconeSel, criado: hojeISO(),
+      movimentos: ini > 0 ? [{ id: uid(), data: hojeISO(), valor: ini, obs: "Saldo inicial" }] : [] });
+  }
+  salvar(); dlgObj.close(); render();
+};
+function excluir(id) {
+  const o = objetivos.find(x => x.id === id);
+  if (!confirm(`Excluir o objetivo "${o.nome}" e todo o histórico?`)) return;
+  objetivos = objetivos.filter(x => x.id !== id); salvar(); render();
+}
+
+/* ---- Aportes ---- */
+let aporteId = null;
+function aporte(id, sinal) {
+  aporteId = id;
+  apTitulo.textContent = objetivos.find(x => x.id === id).nome;
+  apTipo.value = String(sinal); apValor.value = ""; apObs.value = ""; apData.value = hojeISO();
+  dlgAporte.showModal(); apValor.focus();
+}
+apSalvar.onclick = () => {
+  const v = parseFloat(apValor.value);
+  if (!(v > 0)) return alert("Informe um valor.");
+  objetivos.find(x => x.id === aporteId).movimentos.push({ id: uid(), data: apData.value || hojeISO(), valor: v * Number(apTipo.value), obs: apObs.value.trim() });
+  salvar(); dlgAporte.close(); render();
+};
+
+/* ---- Histórico ---- */
+let histId = null;
+function historico(id) {
+  histId = id;
+  const o = objetivos.find(x => x.id === id);
+  hTitulo.textContent = `${o.icone} ${o.nome}`;
+  const movs = [...o.movimentos].sort((a, b) => b.data.localeCompare(a.data));
+  hLista.innerHTML = movs.length ? movs.map(m => `<tr>
+    <td style="color:var(--texto-2);width:70px">${m.data.slice(8, 10)}/${m.data.slice(5, 7)}/${m.data.slice(2, 4)}</td>
+    <td>${esc(m.obs || (m.valor > 0 ? "Aporte" : "Retirada"))}</td>
+    <td style="text-align:right;font-weight:600" class="${m.valor > 0 ? "verde" : "vermelho"}">${m.valor > 0 ? "+" : "−"} ${brl(Math.abs(m.valor))}</td>
+    <td style="width:28px"><button style="background:none;border:0;cursor:pointer" title="Excluir" onclick="excluirMov('${m.id}')">🗑️</button></td>
+  </tr>`).join("") : `<tr><td class="nota">Nenhuma movimentação.</td></tr>`;
+  if (!dlgHist.open) dlgHist.showModal();
+}
+function excluirMov(mid) {
+  if (!confirm("Excluir esta movimentação?")) return;
+  const o = objetivos.find(x => x.id === histId);
+  o.movimentos = o.movimentos.filter(m => m.id !== mid);
+  salvar(); render(); historico(histId);
+}
+
+render();
+</script>
+</body>
+</html>

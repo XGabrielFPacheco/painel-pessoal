@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Projetos</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  html, body { height: 100%; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .proj { cursor: pointer; transition: border-color .15s; }
+  .proj:hover { border-color: var(--primaria); }
+  .proj .nome { font-weight: 600; font-size: 16px; margin: 4px 0; }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; }
+  .barra-prog { height: 6px; background: var(--bg-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .barra-prog div { height: 100%; background: var(--primaria); }
+  .topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .btn { background: var(--primaria); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; }
+  .btn.sec { background: none; color: var(--texto); border: 1px solid var(--borda); }
+  input, select, textarea { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form label { font-size: 12px; color: var(--texto-2); }
+  .form .cheio { grid-column: 1 / -1; }
+  .tarefa { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--borda); }
+  .tarefa.ok span { text-decoration: line-through; color: var(--texto-2); }
+  .tarefa span { flex: 1; }
+  .lnk { background: none; border: 0; color: var(--texto-2); cursor: pointer; font: inherit; }
+  .embed { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .embed .cab { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--borda); }
+  .embed iframe { flex: 1; border: 0; width: 100%; }
+</style>
+</head>
+<body>
+<div class="pagina" id="app"></div>
+
+<script>
+/* Projetos embutidos (arquivos do próprio site) */
+const EMBUTIDOS = [
+  { id: "natal", nome: "Festa de Natal", icone: "🎄", descricao: "Convidados, cardápio, presentes, despesas e tarefas da festa (dados no Supabase, mesmo login do painel).", arquivo: "../Natal/festa.html" },
+];
+const STATUS = { ideia: ["Ideia", "var(--texto-2)"], andamento: ["Em andamento", "var(--primaria)"], pausado: ["Pausado", "var(--alerta)"], concluido: ["Concluído", "var(--sucesso)"] };
+let lista = Store.get("projetos", []);
+if (!Array.isArray(lista)) lista = [];
+const salvar = () => Store.set("projetos", lista);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "";
+
+function inicio() {
+  app.innerHTML = `
+    <div class="topo"><div><div class="titulo">🧩 Projetos</div><div class="subtitulo" style="margin:0">Projetos pessoais e menores</div></div>
+      <button class="btn" id="novo">+ Novo projeto</button></div>
+    <div class="grade">
+      ${EMBUTIDOS.map(p => `<div class="card proj" data-emb="${p.id}"><div style="font-size:26px">${p.icone}</div><div class="nome">${esc(p.nome)}</div><div class="sub">${esc(p.descricao)}</div><div style="margin-top:8px"><span class="tag" style="color:var(--primaria)">abrir ↗</span></div></div>`).join("")}
+      ${lista.map(p => { const t = p.tarefas || [], f = t.filter(x => x.ok).length, [sn, sc] = STATUS[p.status] || STATUS.ideia;
+        return `<div class="card proj" data-id="${p.id}"><div class="sub" style="display:flex;justify-content:space-between"><span class="tag" style="color:${sc}">${sn}</span><span>${p.prazo ? "prazo " + dataBR(p.prazo) : ""}</span></div>
+          <div class="nome">${esc(p.nome)}</div><div class="sub">${esc(p.descricao)}</div>
+          ${t.length ? `<div class="barra-prog"><div style="width:${f / t.length * 100}%"></div></div><div class="sub" style="margin-top:4px">${f}/${t.length} tarefas</div>` : ""}</div>`; }).join("")}
+    </div>`;
+  novo.onclick = () => editar({ id: uid(), nome: "", status: "ideia", prazo: "", descricao: "", link: "", tarefas: [] }, true);
+  app.querySelectorAll("[data-emb]").forEach(c => c.onclick = () => abrirEmbutido(EMBUTIDOS.find(p => p.id === c.dataset.emb)));
+  app.querySelectorAll("[data-id]").forEach(c => c.onclick = () => editar(lista.find(p => p.id === c.dataset.id)));
+}
+
+function abrirEmbutido(p) {
+  const d = document.createElement("div");
+  d.className = "embed";
+  d.innerHTML = `<div class="cab"><button class="btn sec" id="voltar">← Projetos</button><b>${p.icone} ${esc(p.nome)}</b><a class="sub" style="margin-left:auto" href="${p.arquivo}" target="_blank">abrir em nova aba ↗</a></div><iframe src="${p.arquivo}"></iframe>`;
+  document.body.appendChild(d);
+  d.querySelector("#voltar").onclick = () => d.remove();
+}
+
+function editar(p, novoProj) {
+  const t = p.tarefas || (p.tarefas = []);
+  app.innerHTML = `
+    <div class="topo"><button class="btn sec" id="voltar">← Projetos</button>
+      <div style="display:flex;gap:8px">${novoProj ? "" : `<button class="btn sec" id="apagar">Excluir</button>`}<button class="btn" id="ok">Salvar</button></div></div>
+    <div class="card"><div class="form">
+      <label class="cheio">Nome<input id="fNome" value="${esc(p.nome)}"></label>
+      <label>Status<select id="fStatus">${Object.entries(STATUS).map(([k, [n]]) => `<option value="${k}" ${p.status === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Prazo<input type="date" id="fPrazo" value="${p.prazo || ""}"></label>
+      <label class="cheio">Descrição<textarea id="fDesc" rows="3">${esc(p.descricao)}</textarea></label>
+      <label class="cheio">Link (opcional)<input id="fLink" value="${esc(p.link)}" placeholder="https://..."></label>
+    </div>${p.link ? `<a href="${esc(p.link)}" target="_blank" class="sub">abrir link ↗</a>` : ""}</div>
+    <div class="card" style="margin-top:12px"><b>Tarefas</b>
+      <div id="tarefas">${t.map((x, i) => `<div class="tarefa ${x.ok ? "ok" : ""}"><input type="checkbox" data-i="${i}" ${x.ok ? "checked" : ""} style="width:auto"><span>${esc(x.txt)}</span><button class="lnk" data-del="${i}">✕</button></div>`).join("")}</div>
+      <form id="fTar" style="display:flex;gap:8px;margin-top:8px"><input id="fTxt" placeholder="Nova tarefa"><button class="btn">+</button></form></div>`;
+  const ler = () => Object.assign(p, { nome: fNome.value.trim() || "Sem nome", status: fStatus.value, prazo: fPrazo.value, descricao: fDesc.value.trim(), link: fLink.value.trim() });
+  const gravar = () => { ler(); if (!lista.includes(p)) lista.push(p); salvar(); };
+  voltar.onclick = inicio;
+  ok.onclick = () => { gravar(); inicio(); };
+  if (!novoProj) apagar.onclick = () => { if (confirm("Excluir este projeto?")) { lista = lista.filter(x => x !== p); salvar(); inicio(); } };
+  fTar.onsubmit = e => { e.preventDefault(); if (!fTxt.value.trim()) return; t.push({ txt: fTxt.value.trim(), ok: false }); gravar(); editar(p); };
+  tarefas.querySelectorAll("[data-i]").forEach(c => c.onchange = () => { t[c.dataset.i].ok = c.checked; gravar(); editar(p); });
+  tarefas.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { t.splice(b.dataset.del, 1); gravar(); editar(p); });
+}
+
+inicio();
+</script>
+</body>
+</html>

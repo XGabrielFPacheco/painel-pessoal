@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Investimentos · Construção</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script src="../shared/storage.js"></script>
+<style>
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin-bottom: 20px; flex-wrap: wrap; }
+  .aba { padding: 9px 18px; color: var(--texto-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .aba.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  .aba.breve { opacity: .45; cursor: default; }
+  .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .verde { color: var(--sucesso); } .vermelho { color: var(--perigo); } .amarelo { color: var(--alerta); } .azul { color: var(--primaria); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .kpis .card { padding: 14px; } .kpis .valor { font-size: 22px; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 18px 0 12px; }
+  .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .chip small { opacity: .75; margin-left: 3px; }
+  input, select, textarea { background: var(--bg); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  textarea { resize: vertical; min-height: 60px; }
+  .busca { max-width: 240px; margin-left: auto; }
+  .sub { font-size: 12px; color: var(--texto-2); }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+  .s-estudo { color: var(--texto-2); } .s-planejamento { color: #4cc3d9; } .s-obra { color: var(--primaria); } .s-concluida { color: #b07cff; }
+  .s-venda { color: var(--alerta); } .s-vendida { color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 15%, transparent); } .s-descartada { color: var(--perigo); opacity: .7; }
+  .v-viavel { color: var(--sucesso); } .v-atencao { color: var(--alerta); } .v-inviavel { color: var(--perigo); }
+
+  /* Cards de obra */
+  .obras { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .obra { cursor: pointer; transition: border-color .15s; }
+  .obra:hover { border-color: var(--primaria); }
+  .obra .topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; margin-bottom: 4px; }
+  .obra .nome { font-weight: 600; font-size: 16px; }
+  .prog { margin-top: 10px; }
+  .prog .rot { display: flex; justify-content: space-between; font-size: 12px; color: var(--texto-2); margin-bottom: 3px; }
+  .trilho { height: 7px; background: var(--borda); border-radius: 4px; overflow: hidden; position: relative; }
+  .trilho .f { height: 100%; border-radius: 4px; }
+  .trilho .m { position: absolute; top: 0; width: 2px; height: 100%; background: var(--texto); }
+  .linhas { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
+  .linhas b { display: block; font-size: 14px; }
+  .alerta-txt { font-size: 12px; margin-top: 8px; }
+  .etapa-atual { font-size: 12px; margin-top: 8px; color: var(--texto-2); }
+
+  /* Ficha */
+  dialog { margin: auto; background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 0; width: min(1280px, 97vw); height: 94vh; max-height: 94vh; }
+  dialog.peq { width: min(520px, 94vw); height: auto; padding: 22px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .ficha { display: grid; grid-template-columns: 1fr 300px; height: 100%; }
+  @media (max-width: 960px) { .ficha { grid-template-columns: 1fr; } .ficha-calc { display: none; } }
+  .ficha-form { padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; }
+  .ficha-calc { padding: 20px; background: var(--bg-2); border-left: 1px solid var(--borda); overflow-y: auto; }
+  .abas-f { display: flex; gap: 2px; border-bottom: 1px solid var(--borda); margin: 10px 0 16px; flex-wrap: wrap; }
+  .abas-f button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--texto-2); padding: 7px 12px; font: inherit; font-weight: 500; cursor: pointer; margin-bottom: -1px; }
+  .abas-f button.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+  [data-pag] { flex: 1; }
+  .secao { margin-bottom: 18px; }
+  .secao h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--primaria); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .campos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .campos.c2 { grid-template-columns: 1fr 1fr; } .campos.c4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 700px) { .campos, .campos.c4 { grid-template-columns: 1fr 1fr; } }
+  .campos label { font-size: 12px; color: var(--texto-2); display: block; }
+  .campos label input, .campos label select, .campos label textarea { margin-top: 3px; }
+  .full { grid-column: 1 / -1; }
+  .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .grade2 { grid-template-columns: 1fr; } }
+  .bloco { background: var(--bg-2); border: 1px solid var(--borda); border-radius: 10px; padding: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; color: var(--texto-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 6px 5px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 6px 5px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  td input, td select { padding: 4px 6px; font-size: 13px; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .w-num { width: 105px; text-align: right; } .w-pct { width: 66px; text-align: right; } .w-un { width: 60px; } .w-data { width: 132px; }
+  .lnk { background: none; border: 0; color: var(--texto-2); cursor: pointer; font: inherit; padding: 2px 4px; }
+  .lnk:hover { color: var(--perigo); }
+  .lnk.azul:hover { color: var(--primaria); }
+  tfoot td { font-weight: 600; border-bottom: 0; }
+  .calc-linha { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; gap: 8px; }
+  .calc-linha.total { border-top: 1px solid var(--borda); margin-top: 6px; padding-top: 8px; font-weight: 600; }
+  .grande { font-size: 28px; font-weight: 700; margin: 2px 0; }
+  .destaque { background: var(--card); border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .destaque h5 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-2); margin-bottom: 6px; }
+  .rodape-ficha { display: flex; gap: 8px; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borda); }
+  .rodape-dlg { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .mini-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 800px) { .mini-kpis { grid-template-columns: 1fr 1fr; } }
+  .mini-kpis > div { background: var(--bg-2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; }
+  .mini-kpis b { display: block; font-size: 18px; }
+  .veredito { border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; border: 1px solid currentColor; display: flex; gap: 12px; align-items: center; }
+  .veredito .ic { font-size: 26px; }
+  .sens td, .sens th { text-align: center; }
+  .sens td { font-weight: 600; font-size: 12px; }
+  .nota-box { font-size: 12px; color: var(--texto-2); background: var(--bg-2); border-left: 3px solid var(--primaria); padding: 8px 12px; border-radius: 6px; margin: 8px 0 12px; }
+
+  /* Orçamento */
+  .etapa-orc { border: 1px solid var(--borda); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+  .etapa-orc > .cab { display: grid; grid-template-columns: 24px 1fr 80px 120px 120px 30px; gap: 8px; align-items: center; padding: 8px 10px; background: var(--bg-2); cursor: pointer; }
+  .etapa-orc > .cab input { padding: 4px 6px; }
+  .etapa-orc .corpo { padding: 8px 10px; }
+  .etapa-orc.fechada .corpo { display: none; }
+
+  /* Gantt */
+  .gantt { position: relative; margin-top: 8px; }
+  .g-linha { display: grid; grid-template-columns: 210px 1fr; align-items: center; min-height: 30px; border-bottom: 1px solid var(--borda); }
+  .g-nome { font-size: 12.5px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-area { position: relative; height: 30px; }
+  .g-prev { position: absolute; top: 6px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--texto-2) 35%, transparent); }
+  .g-real { position: absolute; top: 15px; height: 8px; border-radius: 4px; }
+  .g-hoje { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--perigo); z-index: 2; }
+  .g-escala { display: grid; grid-template-columns: 210px 1fr; font-size: 10.5px; color: var(--texto-2); }
+  .g-escala .marcas { position: relative; height: 16px; }
+  .g-escala .marcas span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .legenda { display: flex; gap: 14px; font-size: 12px; color: var(--texto-2); margin-top: 8px; flex-wrap: wrap; }
+  .legenda i { display: inline-block; width: 14px; height: 8px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .st-nao { color: var(--texto-2); } .st-andamento { color: var(--primaria); } .st-concluida { color: var(--sucesso); } .st-pausada { color: var(--alerta); }
+  .diario-item { border-left: 3px solid var(--primaria); padding: 6px 10px; margin-bottom: 8px; background: var(--bg-2); border-radius: 0 8px 8px 0; font-size: 13px; }
+
+  /* Custos */
+  .add-gasto { display: grid; grid-template-columns: 128px 1.2fr 1fr 1.5fr 1fr 105px 128px auto; gap: 6px; margin-bottom: 10px; }
+  @media (max-width: 1000px) { .add-gasto { grid-template-columns: 1fr 1fr; } }
+  .barras-h .l { display: grid; grid-template-columns: 150px 1fr 110px; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+  .barras-h .t { height: 10px; background: var(--borda); border-radius: 4px; overflow: hidden; position: relative; }
+  .barras-h .t div { height: 100%; }
+  .colunas { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+  .colunas div { flex: 1; background: var(--primaria); border-radius: 3px 3px 0 0; min-height: 2px; }
+
+  /* Painel inicial: execução, vencimentos e materiais */
+  .painel-home { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 14px; margin-top: 14px; align-items: start; }
+  @media (max-width: 1150px) { .painel-home { grid-template-columns: 1fr 1fr; } .painel-home > :last-child { grid-column: 1 / -1; } }
+  @media (max-width: 720px) { .painel-home { grid-template-columns: 1fr; } }
+  .painel-home .card { padding: 14px 16px; }
+  .painel-home h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ph-item { padding: 9px 0; border-bottom: 1px solid var(--borda); }
+  .ph-item:last-child { border-bottom: 0; }
+  .ph-item .t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .ph-item .t b { cursor: pointer; }
+  .ph-item .t b:hover { color: var(--primaria); }
+  .ph-venc { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+  .ph-venc:last-child { border-bottom: 0; }
+  .ph-venc .dia { text-align: center; background: var(--bg); border-radius: 8px; padding: 4px 0; line-height: 1.15; }
+  .ph-venc .dia b { display: block; font-size: 16px; }
+  .ph-venc .dia span { font-size: 10px; text-transform: uppercase; color: var(--texto-2); }
+  .ph-venc.vencida .dia { background: color-mix(in srgb, var(--perigo) 18%, transparent); color: var(--perigo); }
+  .ph-venc.hoje .dia { background: color-mix(in srgb, var(--alerta) 18%, transparent); color: var(--alerta); }
+  .mat-grupo { margin-bottom: 12px; }
+  .mat-grupo:last-child { margin-bottom: 0; }
+  .mat-grupo h5 { font-size: 13px; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .mats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  @media (max-width: 560px) { .mats { grid-template-columns: 1fr; } }
+  .mats label { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; cursor: pointer; padding: 2px 0; }
+  .mats label input { width: auto; margin-top: 3px; }
+  .mats label.ok { color: var(--texto-2); text-decoration: line-through; }
+  .mats .crit { color: var(--perigo); font-size: 11px; font-weight: 600; }
+  .proxima { margin-top: 8px; font-size: 12px; color: var(--texto-2); }
+  .proxima summary { cursor: pointer; }
+  .add-mat { display: flex; gap: 6px; align-items: center; }
+  .add-mat input:not([type=checkbox]) { padding: 5px 8px; }
+  .mat-lib { display: grid; grid-template-columns: 280px 1fr; gap: 18px; margin-top: 12px; }
+  @media (max-width: 800px) { .mat-lib { grid-template-columns: 1fr; } }
+  .lib-et { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+  .lib-et:hover { background: var(--bg); }
+  .lib-et.ativo { background: color-mix(in srgb, var(--primaria) 15%, transparent); color: var(--primaria); font-weight: 600; }
+  .origem { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .o-padrao { color: var(--texto-2); } .o-orc { color: #4cc3d9; } .o-obra { color: #b07cff; }
+  .mat-linha { display: grid; grid-template-columns: 22px 1fr 74px 96px auto auto 24px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--borda); font-size: 13px; }
+  .mat-linha input[type=checkbox] { width: auto; }
+  .mat-linha.ok span.n { color: var(--texto-2); text-decoration: line-through; }
+  .add-rapido { display: flex; gap: 4px; margin-top: 6px; }
+  .add-rapido input { padding: 4px 8px; font-size: 12.5px; }
+  .add-rapido button { padding: 4px 10px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="abas">
+    <a class="aba" href="investimentos.html">🏠 Leilão de imóveis</a>
+    <a class="aba ativa" href="construcao.html">🏗️ Construção</a>
+    <a class="aba" href="fazenda.html">🌾 Fazenda</a>
+    <a class="aba" href="renda-variavel.html">📈 Renda variável</a>
+  </div>
+
+  <div class="cabecalho">
+    <div>
+      <div class="titulo">🏗️ Construção de casas populares</div>
+      <div class="subtitulo" style="margin:0">Viabilidade, orçamento pelo CUB, acompanhamento das etapas e custos de cada obra</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="chip ativo" data-vista="obras">🏗️ Obras</button>
+      <button class="chip" data-vista="cub">📏 Tabela CUB</button>
+      <button class="chip" data-vista="mat">📦 Materiais</button>
+      <button class="btn secundario" id="btnCfg">⚙ Parâmetros</button>
+      <button class="btn" id="btnNova">+ Novo estudo / obra</button>
+    </div>
+  </div>
+
+  <div id="vistaObras">
+    <div class="kpis">
+      <div class="card"><h3>Obras em andamento</h3><div class="valor" id="kAnd">—</div><div class="nota" id="kAndN"></div></div>
+      <div class="card"><h3>Capital aplicado</h3><div class="valor" id="kCap">—</div><div class="nota" id="kCapN"></div></div>
+      <div class="card"><h3>Falta gastar</h3><div class="valor" id="kFalta">—</div><div class="nota" id="kFaltaN"></div></div>
+      <div class="card"><h3>Lucro previsto</h3><div class="valor" id="kPrev">—</div><div class="nota" id="kPrevN"></div></div>
+      <div class="card"><h3>Lucro realizado</h3><div class="valor" id="kReal">—</div><div class="nota" id="kRealN"></div></div>
+    </div>
+    <div id="avisoCub" style="margin-top:14px"></div>
+    <div class="painel-home">
+      <div class="card"><h2>🚧 Em execução agora</h2><div id="phExec"></div></div>
+      <div class="card"><h2 id="phVencTit">🧾 A pagar esta semana</h2><div id="phVenc"></div></div>
+      <div class="card"><h2>📦 Materiais que não podem faltar <span class="sub" id="phMatRes"></span></h2><div id="phMat"></div></div>
+    </div>
+    <div class="barra" id="filtros"></div>
+    <div class="obras" id="lista"></div>
+  </div>
+
+  <div id="vistaMat" hidden>
+    <div class="card">
+      <h2 style="font-size:16px;margin-bottom:6px">📦 Lista padrão de materiais por etapa</h2>
+      <div class="nota-box">Esta lista vale para <b>todas as obras</b>: é dela que sai o quadro "Materiais que não podem faltar".
+        Marque como <b>crítico</b> o que para o serviço se faltar. Para incluir um material só numa obra, use a ficha da obra (🚧 Acompanhamento → 📦 Materiais) ou o painel inicial.</div>
+      <div class="mat-lib">
+        <div id="libEtapas"></div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <b id="libTitulo" style="font-size:15px"></b>
+            <span style="display:flex;gap:6px">
+              <button class="btn secundario" id="libRestaurar" style="padding:5px 10px;font-size:13px">↺ Restaurar padrão</button>
+              <button class="btn secundario" id="libExcluirEtapa" style="padding:5px 10px;font-size:13px;color:var(--perigo)">Excluir etapa</button>
+            </span>
+          </div>
+          <table><thead><tr><th>Material</th><th class="num" style="width:90px">Qtd sugerida</th><th style="width:110px">Unidade</th><th style="width:70px">Crítico</th><th style="width:70px">Ordem</th><th style="width:30px"></th></tr></thead><tbody id="libLista"></tbody></table>
+          <div class="add-mat" style="margin-top:10px">
+            <input id="libNovo" placeholder="Novo material (ex.: Cimento CP-II)">
+            <input id="libNovoQtd" type="number" step="any" placeholder="Qtd" style="max-width:90px">
+            <input id="libNovoUn" placeholder="Unidade (sc, m³, un…)" list="unidades" style="max-width:150px">
+            <label class="sub" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" id="libNovoCrit" style="width:auto"> crítico</label>
+            <button class="btn" id="libAdd">+ Incluir</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="vistaCub" hidden>
+    <div class="card">
+      <h2 style="font-size:16px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:10px">📏 Tabela CUB por região
+        <button class="btn" id="btnAtuCub">🔄 Atualizar CUB</button></h2>
+      <div id="cubAviso"></div>
+      <div class="nota-box">
+        O <b>CUB/m²</b> (Custo Unitário Básico) é publicado todo mês pelo Sinduscon de cada estado. Os valores de todos os estados estão em <b>cub.org.br</b>.
+        Para casa popular, use <b>R1-B</b> (residência unifamiliar, padrão baixo) ou <b>PIS</b> (projeto de interesse social).<br>
+        <b>O CUB não inclui:</b> fundações, terreno, projetos e aprovações, impostos e taxas, ligações de água e luz, muros e áreas externas, nem a remuneração do construtor (BDI).
+        Esses itens entram como adicionais na aba Viabilidade de cada obra.
+      </div>
+      <table>
+        <thead><tr><th>UF</th><th>Região / cidade</th><th>Padrão</th><th>Mês de referência</th><th class="num">R$/m²</th><th class="num">Variação</th><th class="num">Obras usando</th><th></th></tr></thead>
+        <tbody id="tCub"></tbody>
+      </table>
+      <button class="btn secundario" id="btnAddCub" style="margin-top:10px">+ Região / padrão</button>
+    </div>
+  </div>
+
+<datalist id="unidades"><option value="un"><option value="sc 50 kg"><option value="sc 20 kg"><option value="m³"><option value="m²"><option value="m"><option value="kg"><option value="barra"><option value="barra 6 m"><option value="lata 18 L"><option value="gl 3,6 L"><option value="rolo"><option value="cx"><option value="pct"><option value="jogo"><option value="kit"><option value="milheiro"><option value="caminhão"></datalist>
+
+<dialog id="dlgCub" class="peq">
+  <h2 style="font-size:17px;margin-bottom:6px">🔄 Atualizar CUB</h2>
+  <div class="campos c2">
+    <label>Estado<select id="uUf"></select></label>
+    <label>Região / cidade<input id="uRegiao" list="regioesCub"></label>
+  </div>
+  <datalist id="regioesCub"></datalist>
+  <div class="nota-box" style="margin-top:12px">
+    <b>1.</b> <a id="uLink" href="#" target="_blank" rel="noopener" style="color:var(--primaria);font-weight:600">Abrir a tabela oficial do CUB ↗</a><br>
+    <b>2.</b> No site, escolha o <b>Sinduscon</b> do estado, relatório <b>"Tabela do CUB/m²"</b>, o ano e o mês mais recente, <b>sem desoneração</b>.<br>
+    <b>3.</b> Copie os valores de <b>R1-B</b> e <b>PIS</b> e cole aqui.
+    <div id="uRede" class="amarelo" style="margin-top:6px"></div>
+  </div>
+  <div class="campos c2">
+    <label>Mês de referência<input type="month" id="uMes"></label>
+    <span></span>
+    <label>R1-B (R$/m²)<input id="uR1B" inputmode="decimal" placeholder="ex.: 2.345,67"></label>
+    <label>PIS (R$/m²)<input id="uPIS" inputmode="decimal" placeholder="opcional"></label>
+    <label>R1-N (R$/m²)<input id="uR1N" inputmode="decimal" placeholder="opcional"></label>
+    <label>Outro padrão<input id="uOutroNome" placeholder="ex.: PP4-B" list="padroesCub"></label>
+    <span></span>
+    <label>Valor do outro padrão<input id="uOutro" inputmode="decimal"></label>
+  </div>
+  <datalist id="padroesCub"></datalist>
+  <div class="sub" style="margin-top:8px">As obras que usam esta região passam a usar o valor novo na hora. O valor anterior vai para o histórico.</div>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgCub.close()">Cancelar</button><button class="btn" id="uSalvar">Salvar valores</button></div>
+</dialog>
+</div>
+
+<!-- ===================== FICHA DA OBRA ===================== -->
+<dialog id="dlg">
+  <div class="ficha">
+    <div class="ficha-form">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <input id="fNome" placeholder="Nome (ex.: Casa 01 · Lote 12)" style="font-size:18px;font-weight:600">
+        <select id="fStatus" style="width:180px"></select>
+        <button class="lnk" id="btnFechar" style="font-size:20px" title="Fechar sem salvar">✕</button>
+      </div>
+      <div class="abas-f" id="abasF">
+        <button data-p="dados" class="ativa">📋 Dados</button>
+        <button data-p="viab">🧮 Viabilidade</button>
+        <button data-p="orc">📐 Orçamento</button>
+        <button data-p="acomp">🚧 Acompanhamento</button>
+        <button data-p="custos">💸 Custos</button>
+      </div>
+
+      <!-- DADOS -->
+      <div data-pag="dados">
+        <div class="secao"><h4>Identificação</h4>
+          <div class="campos">
+            <label class="full">Endereço<input data-o="endereco"></label>
+            <label>Área construída (m²)<input type="number" step="any" data-o="area"></label>
+            <label>Área do terreno (m²)<input type="number" step="any" data-o="areaTer"></label>
+            <label>Matrícula / alvará<input data-o="alvara"></label>
+            <label>Quartos<input type="number" data-o="quartos"></label>
+            <label>Banheiros<input type="number" data-o="banheiros"></label>
+            <label>Vagas<input type="number" data-o="vagas"></label>
+          </div></div>
+        <div class="secao"><h4>Prazos da obra</h4>
+          <div class="campos">
+            <label>Início real<input type="date" data-o="inicio"></label>
+            <label>Previsão de término<input type="date" data-o="previsao"></label>
+            <label>Término real<input type="date" data-o="fim"></label>
+          </div></div>
+        <div class="secao"><h4>Venda</h4>
+          <div class="campos">
+            <label>Valor vendido (R$)<input type="number" step="any" data-o="vendido"></label>
+            <label>Data da venda<input type="date" data-o="dataVenda"></label>
+            <label>Forma<select data-o="forma"><option></option><option>Financiamento (Minha Casa Minha Vida)</option><option>Financiamento bancário</option><option>À vista</option><option>Permuta</option><option>Outro</option></select></label>
+            <label class="full">Comprador<input data-o="comprador"></label>
+          </div>
+          <div class="sub" style="margin-top:6px">O valor de venda previsto fica na aba 🧮 Viabilidade.</div></div>
+        <div class="secao"><h4>Observações</h4><textarea data-o="obs"></textarea></div>
+      </div>
+
+      <!-- VIABILIDADE -->
+      <div data-pag="viab" hidden>
+        <div id="viaVeredito"></div>
+        <div class="grade2">
+          <div>
+            <div class="secao"><h4>1 · Terreno e documentação</h4>
+              <div class="campos c2">
+                <label>Valor do terreno (R$)<input type="number" step="any" data-v="terreno"></label>
+                <label>ITBI + escritura + registro (%)<input type="number" step="any" data-v="itbiPct" data-pad="itbi"></label>
+                <label class="full">Projetos, aprovação, alvará e habite-se (R$)<input type="number" step="any" data-v="projeto"></label>
+              </div></div>
+            <div class="secao"><h4>2 · Construção pelo CUB</h4>
+              <div class="campos c2">
+                <label class="full">Referência CUB<select data-v="cubId" id="vCub"></select></label>
+                <label>CUB manual (R$/m²)<input type="number" step="any" data-v="cubManual" placeholder="usa a referência"></label>
+                <label>Fator de área equivalente<input type="number" step="0.01" data-v="fatorEq" placeholder="1,00" title="Ajusta áreas de custo diferente (garagem, varanda). 1,00 = tudo área coberta padrão"></label>
+                <label>Fundação (% sobre o CUB)<input type="number" step="any" data-v="fundPct" data-pad="fund"></label>
+                <label>BDI / administração (%)<input type="number" step="any" data-v="bdiPct" data-pad="bdi"></label>
+                <label>Ligações, muro e área externa (R$)<input type="number" step="any" data-v="extras" data-pad="extras"></label>
+                <label>Contingência / imprevistos (%)<input type="number" step="any" data-v="contPct" data-pad="cont"></label>
+              </div></div>
+          </div>
+          <div>
+            <div class="secao"><h4>3 · Venda</h4>
+              <div class="campos c2">
+                <label>Valor de mercado (R$/m²)<input type="number" step="any" data-v="vendaM2"></label>
+                <label>ou valor de venda total (R$)<input type="number" step="any" data-v="vendaTotal" placeholder="tem prioridade"></label>
+                <label>Corretagem (%)<input type="number" step="any" data-v="corrPct" data-pad="corretagem"></label>
+                <label>Impostos sobre a venda (%)<input type="number" step="any" data-v="impPct" data-pad="impostos" title="Ex.: RET 4% (PJ com patrimônio de afetação), lucro presumido ~6,7%, ou ganho de capital PF"></label>
+              </div></div>
+            <div class="secao"><h4>4 · Prazos e capital</h4>
+              <div class="campos c2">
+                <label>Início previsto<input type="date" data-v="inicioPrev"></label>
+                <label>Prazo da obra (meses)<input type="number" step="any" data-v="prazoObra" data-pad="prazoObra"></label>
+                <label>Prazo para vender após concluir (meses)<input type="number" step="any" data-v="prazoVenda" data-pad="prazoVenda"></label>
+                <label>Custo de oportunidade (% ao mês)<input type="number" step="any" data-v="taxa" data-pad="taxa" title="Quanto o dinheiro renderia parado (ex.: CDI ~1% a.m.)"></label>
+                <label class="full">Margem mínima desejada (%)<input type="number" step="any" data-v="margemMin" data-pad="margem"></label>
+              </div></div>
+          </div>
+        </div>
+        <div id="viaRes"></div>
+      </div>
+
+      <!-- ORÇAMENTO -->
+      <div data-pag="orc" hidden>
+        <div class="mini-kpis" id="orcKpis"></div>
+        <div class="nota-box">Cada etapa começa com uma <b>estimativa pelo CUB</b> (o % da etapa sobre o custo da construção). Ao incluir itens na etapa (material e mão de obra), o orçamento dela passa a ser a soma dos itens. O total do orçamento alimenta a Viabilidade.</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <button class="btn secundario" id="btnAbrirTodas">Abrir todas</button>
+          <button class="btn secundario" id="btnFecharTodas">Fechar todas</button>
+          <button class="btn secundario" id="btnAddEtapa">+ Etapa</button>
+          <button class="btn secundario" id="btnRestaurarPct" title="Volta os % das etapas para a distribuição padrão">↺ % padrão</button>
+        </div>
+        <div id="orcEtapas"></div>
+      </div>
+
+      <!-- ACOMPANHAMENTO -->
+      <div data-pag="acomp" hidden>
+        <div class="mini-kpis" id="acKpis"></div>
+        <div class="secao"><h4>Cronograma <span><button class="btn secundario" id="btnGerarCrono" style="padding:4px 10px;font-size:12px">⚡ Gerar cronograma previsto</button></span></h4>
+          <div id="gantt"></div>
+        </div>
+        <div class="secao"><h4>Etapas</h4>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Etapa</th><th>Status</th><th>Início prev.</th><th>Fim prev.</th><th>Início real</th><th>Fim real</th><th class="num">% pronto</th><th>Responsável</th></tr></thead>
+            <tbody id="tAcomp"></tbody>
+          </table></div>
+        </div>
+        <div class="secao"><h4>📦 Materiais da obra por etapa</h4>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+            <select id="mEtapa" style="max-width:320px"></select>
+            <span class="sub" id="mResumo"></span>
+          </div>
+          <div id="mLista"></div>
+          <div class="add-mat" style="margin-top:8px">
+            <input id="mNovo" placeholder="Incluir material só nesta obra (ex.: Telha de fibrocimento 2,44 m)">
+            <input id="mQtd" type="number" step="any" placeholder="Qtd" style="max-width:90px">
+            <input id="mUn" placeholder="Unidade" list="unidades" style="max-width:120px">
+            <label class="sub" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" id="mCrit" style="width:auto"> crítico</label>
+            <button class="btn" id="mAdd">+</button>
+          </div>
+          <div class="sub" id="mOcultos" style="margin-top:6px"></div>
+        </div>
+        <div class="secao"><h4>📓 Diário de obra</h4>
+          <div style="display:grid;grid-template-columns:140px 1fr auto;gap:6px;margin-bottom:10px">
+            <input type="date" id="dData"><input id="dTexto" placeholder="O que aconteceu hoje? (ex.: concretada a laje, chuva parou o serviço…)"><button class="btn" id="btnAddDiario">+</button>
+          </div>
+          <div id="diario"></div>
+        </div>
+      </div>
+
+      <!-- CUSTOS -->
+      <div data-pag="custos" hidden>
+        <div class="mini-kpis" id="cuKpis"></div>
+        <div class="add-gasto">
+          <input type="date" id="gData" title="Data do gasto">
+          <select id="gEtapa"></select>
+          <select id="gCat"></select>
+          <input id="gDesc" placeholder="Descrição (ex.: 2.000 tijolos)">
+          <input id="gForn" placeholder="Fornecedor" list="fornecedores">
+          <input type="number" step="any" id="gValor" placeholder="Valor R$">
+          <input type="date" id="gVenc" title="Vencimento: preencha se ainda vai pagar">
+          <button class="btn" id="btnAddGasto">+</button>
+        </div>
+        <div class="sub" style="margin:-4px 0 10px">Com vencimento preenchido, o gasto entra como <b>a pagar</b>. Terreno e documentação lançados aqui substituem os valores previstos na viabilidade.</div>
+        <datalist id="fornecedores"></datalist>
+        <div class="grade2" style="margin-bottom:16px">
+          <div class="bloco"><h4 class="sub" style="margin-bottom:8px">ORÇADO × REALIZADO POR ETAPA</h4><div class="barras-h" id="cuEtapas"></div></div>
+          <div>
+            <div class="bloco"><h4 class="sub" style="margin-bottom:8px">POR CATEGORIA</h4><div class="barras-h" id="cuCats"></div></div>
+            <div class="bloco" style="margin-top:12px"><h4 class="sub" style="margin-bottom:8px">DESEMBOLSO POR MÊS</h4><div id="cuMes"></div></div>
+          </div>
+        </div>
+        <div class="barra" id="filtroGastos" style="margin:0 0 8px"></div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Data</th><th>Etapa</th><th>Categoria</th><th>Descrição</th><th>Fornecedor</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead>
+          <tbody id="tGastos"></tbody>
+          <tfoot id="fGastos"></tfoot>
+        </table></div>
+      </div>
+
+      <div class="rodape-ficha">
+        <div style="display:flex;gap:8px">
+          <button class="btn secundario" id="btnExcluir" style="color:var(--perigo)">Excluir</button>
+          <button class="btn secundario" id="btnDuplicar" title="Cria um novo estudo com os mesmos dados e orçamento, sem gastos">⧉ Duplicar</button>
+        </div>
+        <button class="btn" id="btnSalvar">Salvar</button>
+      </div>
+    </div>
+    <div class="ficha-calc" id="calc"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgCfg" class="peq">
+  <h2 style="font-size:17px;margin-bottom:6px">⚙ Parâmetros padrão</h2>
+  <div class="sub" style="margin-bottom:12px">Usados nas obras que não têm o campo preenchido.</div>
+  <div class="campos c2" id="cfgCampos"></div>
+  <div class="rodape-dlg"><button class="btn secundario" onclick="dlgCfg.close()">Cancelar</button><button class="btn" id="cSalvar">Salvar</button></div>
+</dialog>
+
+<script>
+/* =========================================================
+   DADOS: hub:obras, hub:obras-cfg
+   ========================================================= */
+const CFG_PADRAO = {
+  m2: 1900, itbi: 4, fund: 8, bdi: 0, extras: 8000, cont: 5, corretagem: 5, impostos: 4,
+  prazoObra: 6, prazoVenda: 3, taxa: 1, margem: 20, cubs: [],
+};
+const CFG_ROTULOS = {
+  m2: "Custo/m² sem CUB cadastrado (R$)", itbi: "ITBI + escritura + registro (%)", fund: "Fundação (% sobre o CUB)",
+  bdi: "BDI / administração (%)", extras: "Ligações, muro e área externa (R$)", cont: "Contingência (%)",
+  corretagem: "Corretagem (%)", impostos: "Impostos sobre a venda (%)", prazoObra: "Prazo da obra (meses)",
+  prazoVenda: "Prazo para vender (meses)", taxa: "Custo de oportunidade (% a.m.)", margem: "Margem mínima (%)",
+};
+let cfg = { ...CFG_PADRAO, ...Store.get("obras-cfg", {}) };
+cfg.cubs ||= [];
+/* Região padrão do usuário: Mato Grosso (Sinduscon-MT), obras em Nova Xavantina */
+if (!cfg.cubSemente) {
+  if (!cfg.cubs.some(c => c.uf === "MT")) ["R1-B", "PIS"].forEach(p => cfg.cubs.push({ id: Math.random().toString(36).slice(2, 10), uf: "MT", regiao: "Nova Xavantina (Sinduscon-MT)", padrao: p, mes: "", valor: null, hist: [] }));
+  cfg.cubSemente = true; Store.set("obras-cfg", cfg);
+}
+cfg.cubs.forEach(c => { c.hist ||= []; c.uf ||= ""; });
+if (cfg.m2 == null) cfg.m2 = CFG_PADRAO.m2;
+let obras = Store.get("obras", []);
+const salvar = () => Store.set("obras", obras);
+const salvarCfg = () => Store.set("obras-cfg", cfg);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const STATUS = { estudo: "Estudo de viabilidade", planejamento: "Planejamento", obra: "Em obra", concluida: "Concluída", venda: "À venda", vendida: "Vendida", descartada: "Descartada" };
+const ST_ETAPA = { nao: "Não iniciada", andamento: "Em andamento", pausada: "Pausada", concluida: "Concluída" };
+const CATS = { material: "Material", mao: "Mão de obra", equip: "Equipamentos / locação", servico: "Serviços terceirizados", taxas: "Taxas e licenças", terreno: "Terreno", doc: "Documentação e projetos", outros: "Outros" };
+const CAT_COR = { material: "#5b8cff", mao: "#f5b14c", equip: "#4cc3d9", servico: "#b07cff", taxas: "#9aa3b2", terreno: "#3ecf8e", doc: "#7fd1ae", outros: "#ef5d6f" };
+const FORA_OBRA = ["terreno", "doc"];
+const PADROES_CUB = ["R1-B", "PIS", "R1-N", "R1-A", "PP4-B", "R8-B", "Outro"];
+/* Etapas típicas de uma casa popular e o peso de cada uma no custo da construção (soma 100%) */
+const ETAPAS_PADRAO = [
+  ["Serviços preliminares e canteiro", 3], ["Fundação", 12], ["Estrutura e alvenaria", 20], ["Cobertura e telhado", 10],
+  ["Instalações elétricas", 7], ["Instalações hidrossanitárias", 8], ["Esquadrias (portas e janelas)", 8],
+  ["Reboco, contrapiso e pisos", 12], ["Pintura", 6], ["Louças, metais e acabamento", 8], ["Muro, calçada e área externa", 6],
+];
+/* Materiais que não podem faltar em cada etapa de uma casa popular de ~50 m².
+   Formato "nome|quantidade|unidade". "!" no início = crítico (sem ele o serviço para). Quantidades são referência: ajuste por obra. */
+const MATERIAIS_ETAPA = {
+  "Serviços preliminares e canteiro": ["!Ligação provisória de água|1|un", "!Padrão de entrada de energia (provisório)|1|un", "Tapume / madeirite|10|chapa", "Sarrafos e pontaletes para o gabarito|40|m", "Linha de náilon e pregos|1|kit", "Cal para marcação|2|sc", "Lona plástica|20|m²", "EPIs (capacete, luva, bota)|1|kit", "Carrinho de mão, pá e enxada|1|kit"],
+  "Fundação": ["!Cimento|40|sc 50 kg", "!Areia média|6|m³", "!Brita 1|5|m³", "!Aço CA-50 (8 e 10 mm)|30|barra", "!Aço CA-60 5 mm (estribos)|20|barra", "Arame recozido|5|kg", "Tábuas para fôrma|30|un", "Pregos 17x27|5|kg", "Espaçadores (cocadas)|200|un", "Impermeabilizante para baldrame|2|gl 3,6 L", "Lona plástica|30|m²", "Blocos para a fiada de baldrame|250|un"],
+  "Estrutura e alvenaria": ["!Blocos / tijolos|1800|un", "!Cimento|50|sc 50 kg", "!Areia média|8|m³", "!Cal hidratada|40|sc 20 kg", "Brita 1|3|m³", "Aço para pilares, vigas e vergas|40|barra", "Arame recozido|5|kg", "Tábuas e pontaletes (fôrma e escora)|40|un", "Pregos|5|kg", "Laje pré-moldada (vigotas + lajotas/EPS)|50|m²", "Ferro para a tela da laje|50|m²", "Argamassa pronta (opcional)|20|sc 20 kg"],
+  "Cobertura e telhado": ["!Telhas|1100|un", "!Madeiramento (vigas, caibros, ripas) ou estrutura metálica|1|jogo", "Cumeeiras e espigões|25|un", "Pregos / parafusos para telha|3|kg", "Manta subcobertura|70|m²", "Calhas, rufos e condutores|20|m", "Caixa d'água + boia|1|un 500 L", "Forro (PVC) e perfis|50|m²"],
+  "Instalações elétricas": ["!Eletrodutos corrugados|100|m", "!Caixas 4x2 e 4x4|35|un", "!Fios e cabos (1,5 / 2,5 / 4 / 6 mm²)|500|m", "Quadro de distribuição|1|un", "Disjuntores e DR|10|un", "Haste e cabo de aterramento|1|kit", "Padrão de entrada definitivo|1|un", "Fita isolante|3|rolo", "Guia passa-fio|1|un"],
+  "Instalações hidrossanitárias": ["!Tubos PVC soldável 25 mm e conexões|15|barra 6 m", "!Tubos de esgoto (40 / 50 / 100 mm) e conexões|12|barra 6 m", "!Cola PVC e lixa|2|un", "Caixas sifonadas e ralos|4|un", "Caixa de gordura|1|un", "Caixa de inspeção|2|un", "Registros de gaveta e de pressão|5|un", "Fita veda-rosca|3|rolo", "Fossa e sumidouro (sem rede de esgoto)|1|conj"],
+  "Esquadrias (portas e janelas)": ["!Portas e batentes|6|un", "!Janelas e basculantes|6|un", "Fechaduras e dobradiças|6|jogo", "Espuma expansiva|4|tubo", "Parafusos e buchas|1|cx", "Vidros|6|m²", "Argamassa para chumbar batentes|5|sc 20 kg"],
+  "Reboco, contrapiso e pisos": ["!Cimento|60|sc 50 kg", "!Areia fina e média|12|m³", "!Cal hidratada|50|sc 20 kg", "!Argamassa colante AC-I / AC-II|40|sc 20 kg", "Piso cerâmico (+10% de perda)|60|m²", "Revestimento de parede (banheiro e cozinha)|35|m²", "Rejunte|10|kg", "Espaçadores e niveladores|2|pct", "Impermeabilizante para o box|1|gl 3,6 L", "Chapisco / aditivo|2|gl 3,6 L"],
+  "Pintura": ["!Tinta acrílica (interna e externa)|6|lata 18 L", "!Selador acrílico|3|lata 18 L", "Massa corrida / acrílica|8|barrica 25 kg", "Lixas (120 / 150 / 220)|30|un", "Rolos, pincéis e bandeja|1|kit", "Fita crepe|5|rolo", "Lona para proteger o piso|30|m²", "Esmalte para portas e grades|2|gl 3,6 L"],
+  "Louças, metais e acabamento": ["!Vaso sanitário com caixa acoplada|1|un", "!Lavatório e pia de cozinha|2|un", "Tanque|1|un", "Torneiras e chuveiro|4|un", "Sifões e engates flexíveis|5|un", "Tomadas e interruptores (acabamento)|30|un", "Luminárias / bocais e lâmpadas|10|un", "Soleiras e peitoris|10|un", "Assento sanitário|1|un"],
+  "Muro, calçada e área externa": ["!Blocos|1000|un", "!Cimento|35|sc 50 kg", "!Areia e brita|6|m³", "Aço para colunas e cinta|30|barra", "Portão|1|un", "Concreto / malha para a calçada|15|m²", "Grama ou brita para o quintal|30|m²", "Número e caixa de correio|1|un"],
+};
+/* Biblioteca de materiais por etapa (editável em 📦 Materiais). Começa com a lista padrão acima. */
+const matPadrao = nome => (MATERIAIS_ETAPA[nome] || []).map(s => {
+  const [n, q, u] = s.replace(/^!/, "").split("|");
+  return { nome: n, crit: s.startsWith("!"), qtd: q ? parseFloat(q) : null, un: u || "" };
+});
+if (!cfg.materiais) { cfg.materiais = Object.fromEntries(Object.keys(MATERIAIS_ETAPA).map(n => [n, matPadrao(n)])); Store.set("obras-cfg", cfg); }
+/* Versão anterior não tinha quantidade: completa os itens padrão que ainda estão sem */
+if (!cfg.matQtdSemente) {
+  Object.entries(cfg.materiais).forEach(([et, lista]) => lista.forEach(m => {
+    if (m.qtd == null) { const p = matPadrao(et).find(x => x.nome === m.nome); if (p) { m.qtd = p.qtd; m.un = p.un; } }
+  }));
+  cfg.matQtdSemente = true; Store.set("obras-cfg", cfg);
+}
+const qtdTxt = m => m.qtd != null && m.qtd !== "" ? `${num(+m.qtd)}${m.un ? " " + m.un : ""}` : (m.un || "");
+
+const brl = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl2 = v => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: d }) + "%";
+const num = (v, d = 2) => v == null || isNaN(v) ? "" : v.toLocaleString("pt-BR", { maximumFractionDigits: d });
+const cls = v => v > 0 ? "verde" : v < 0 ? "vermelho" : "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dataBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "—";
+const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const somaDias = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const mesBR = m => m ? new Date(m + "-15").toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(". de ", "/").replace(" de ", "/") : "s/ mês";
+const cubNome = c => c ? `${c.uf ? c.uf + " · " : ""}${c.regiao || "?"} · ${c.padrao} · ${mesBR(c.mes)} · ${c.valor ? brl2(c.valor) + "/m²" : "sem valor"}` : "";
+/* O CUB de um mês sai no início do mês seguinte: está desatualizado se tiver mais de 2 meses de defasagem */
+const cubIdade = c => { if (!c?.mes) return 99; const [y, m] = c.mes.split("-").map(Number), d = new Date(); return (d.getFullYear() - y) * 12 + d.getMonth() + 1 - m; };
+const cubVelho = c => cubIdade(c) > 2;
+const UFS = ["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"];
+const urlCub = uf => `http://www.cub.org.br/cub-m2-estadual/${uf || ""}${uf ? "/" : ""}`;
+const lerValor = s => { s = String(s || "").replace(/[^\d,.-]/g, ""); if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); const v = parseFloat(s); return isNaN(v) ? null : v; };
+
+/* ---------- Migração da versão anterior ---------- */
+function normalizar(o) {
+  if (!o.v) {
+    o.v = { terreno: o.terreno ?? null, projeto: o.doc ?? null, vendaTotal: o.vendaPrev ?? null, corrPct: o.corretagem ?? null, orcadoManual: o.orcado ?? null };
+    ["terreno", "doc", "orcado", "vendaPrev", "corretagem"].forEach(k => delete o[k]);
+  }
+  o.etapas ||= []; o.gastos ||= []; o.diario ||= [];
+  o.etapas.forEach(e => {
+    e.itens ||= [];
+    e.status ||= e.pronto >= 100 ? "concluida" : e.pronto > 0 ? "andamento" : "nao";
+  });
+  o.gastos.forEach(g => { g.cat ||= "material"; if (g.pago == null) g.pago = true; });
+  o.materiais ||= {};   // { etapaId: { "Cimento": true } } = já tem na obra
+  o.etapas.forEach(e => (e.matExtra || []).forEach(m => { if (typeof m.qtd === "string") Object.assign(m, lerQtd(m.qtd)); }));
+  return o;
+}
+obras.forEach(normalizar);
+
+/* =========================================================
+   CÁLCULOS
+   ========================================================= */
+const par = (o, campo, padrao) => { const v = o.v[campo]; return v == null || v === "" ? cfg[padrao] : v; };
+
+function analisar(o) {
+  const v = o.v, area = o.area || 0;
+  // --- CUB e estimativa da construção
+  const cubRef = cfg.cubs.find(c => c.id === v.cubId);
+  const cub = v.cubManual || cubRef?.valor || cfg.m2;
+  const fator = v.fatorEq || 1;
+  const fund = par(o, "fundPct", "fund"), bdi = par(o, "bdiPct", "bdi"), extras = par(o, "extras", "extras"), cont = par(o, "contPct", "cont");
+  const baseCub = area * fator * cub;
+  const estimativa = v.orcadoManual || (area ? baseCub * (1 + (fund + bdi) / 100) + extras : 0);
+  // --- Orçamento por etapa (itens têm prioridade sobre a estimativa)
+  const etapas = o.etapas.map(e => {
+    const itens = e.itens.reduce((s, i) => s + (i.qtd || 0) * (i.unit || 0), 0);
+    const mat = e.itens.filter(i => i.tipo !== "mao").reduce((s, i) => s + (i.qtd || 0) * (i.unit || 0), 0);
+    const orcEst = estimativa * (e.pct || 0) / 100;
+    const orc = e.itens.length ? itens : orcEst;
+    const gasto = o.gastos.filter(g => g.etapa === e.id && !FORA_OBRA.includes(g.cat)).reduce((s, g) => s + g.valor, 0);
+    return { ...e, orcEst, orc, mat, mao: e.itens.length ? itens - mat : null, detalhado: e.itens.length > 0, gasto, saldo: orc - gasto };
+  });
+  const orcObra = etapas.reduce((s, e) => s + e.orc, 0);
+  const contingencia = orcObra * cont / 100;
+  // --- Terreno e documentação
+  const itbi = par(o, "itbiPct", "itbi");
+  const terrenoPrev = (v.terreno || 0) * (1 + itbi / 100), docPrev = v.projeto || 0;
+  // --- Venda
+  const vendaPrev = v.vendaTotal || (v.vendaM2 && area ? v.vendaM2 * area : 0);
+  const corrPct = par(o, "corrPct", "corretagem"), impPct = par(o, "impPct", "impostos");
+  const prazoObra = par(o, "prazoObra", "prazoObra"), prazoVenda = par(o, "prazoVenda", "prazoVenda");
+  const taxa = par(o, "taxa", "taxa") / 100, margemMin = par(o, "margemMin", "margem");
+
+  // ---------- VIABILIDADE (previsto) ----------
+  const via = viab({ terreno: terrenoPrev, doc: docPrev, obra: orcObra + contingencia, venda: vendaPrev, corrPct, impPct, prazoObra, prazoVenda, taxa, margemMin });
+  via.terrenoMax = vendaPrev ? (vendaPrev * (1 - (corrPct + impPct + margemMin) / 100) - docPrev - orcObra - contingencia) / (1 + itbi / 100) : null;
+
+  // ---------- REAL / PROJETADO ----------
+  const gTerreno = o.gastos.filter(g => g.cat === "terreno").reduce((s, g) => s + g.valor, 0);
+  const gDoc = o.gastos.filter(g => g.cat === "doc").reduce((s, g) => s + g.valor, 0);
+  const gastoObra = o.gastos.filter(g => !FORA_OBRA.includes(g.cat)).reduce((s, g) => s + g.valor, 0);
+  const aPagar = o.gastos.filter(g => !g.pago).reduce((s, g) => s + g.valor, 0);
+  const terrenoReal = gTerreno || terrenoPrev, docReal = gDoc || docPrev;
+  const faltaObra = etapas.reduce((s, e) => s + Math.max(e.saldo, 0), 0);
+  const estouro = etapas.reduce((s, e) => s + Math.max(-e.saldo, 0), 0);
+  const custoObraProj = gastoObra + faltaObra;
+  const custoProj = terrenoReal + docReal + custoObraProj;
+  const aplicado = (gTerreno || (o.status === "estudo" ? 0 : terrenoPrev)) + (gDoc || 0) + gastoObra;
+  const vendaReal = o.status === "vendida" && o.vendido ? o.vendido : null;
+  const venda = vendaReal || o.vendido || vendaPrev;
+  const corr = venda * corrPct / 100, imp = venda * impPct / 100;
+  const lucro = venda ? venda - corr - imp - custoProj : null;
+  const margem = venda && lucro != null ? lucro / venda : null;
+  const roi = lucro != null && custoProj ? lucro / custoProj : null;
+
+  // ---------- AVANÇO ----------
+  const somaPct = o.etapas.reduce((s, e) => s + (e.pct || 0), 0) || 1;
+  const peso = e => orcObra ? etapas.find(x => x.id === e.id).orc / orcObra : (e.pct || 0) / somaPct;
+  const fisico = o.etapas.reduce((s, e) => s + peso(e) * (e.pronto || 0) / 100, 0);
+  const h = hoje();
+  const previstoHoje = o.etapas.every(e => e.iniPrev && e.fimPrev) && o.etapas.length ? o.etapas.reduce((s, e) => {
+    const tot = Math.max(dias(e.iniPrev, e.fimPrev), 1), dec = dias(e.iniPrev, h);
+    return s + peso(e) * Math.min(Math.max(dec / tot, 0), 1);
+  }, 0) : null;
+  const financeiro = orcObra ? gastoObra / orcObra : 0;
+  const atual = o.etapas.filter(e => e.status === "andamento").map(e => e.nome);
+  const atrasadas = o.etapas.filter(e => e.fimPrev && e.status !== "concluida" && e.fimPrev < h);
+  let atraso = null;
+  if (o.previsao && !o.fim && ["obra", "planejamento"].includes(o.status)) atraso = dias(o.previsao, h);
+
+  return { cubRef, cub, fator, fund, bdi, extras, cont, baseCub, estimativa, etapas, orcObra, contingencia, itbi, terrenoPrev, docPrev,
+    vendaPrev, corrPct, impPct, prazoObra, prazoVenda, taxa, margemMin, via,
+    gTerreno, gDoc, gastoObra, aPagar, terrenoReal, docReal, faltaObra, estouro, custoObraProj, custoProj, aplicado,
+    venda, vendaReal, corr, imp, lucro, margem, roi, fisico, previstoHoje, financeiro, atual, atrasadas, atraso };
+}
+
+/* Viabilidade: lucro, margem, retorno, custo de oportunidade e veredito */
+function viab(p) {
+  const custo = p.terreno + p.doc + p.obra;
+  const corr = p.venda * p.corrPct / 100, imp = p.venda * p.impPct / 100;
+  const receitaLiq = p.venda - corr - imp;
+  const lucro = p.venda ? receitaLiq - custo : null;
+  const margem = p.venda ? lucro / p.venda : null;
+  const roi = custo ? lucro / custo : null;
+  const meses = (p.prazoObra || 0) + (p.prazoVenda || 0);
+  const roiMes = roi != null && meses && roi > -1 ? Math.pow(1 + roi, 1 / meses) - 1 : null;
+  // custo de oportunidade: terreno e documentação ficam parados o período inteiro; a obra, em média, metade do prazo da obra + o prazo de venda
+  const oport = p.taxa ? (p.terreno + p.doc) * (Math.pow(1 + p.taxa, meses) - 1) + p.obra * (Math.pow(1 + p.taxa, p.prazoObra / 2 + p.prazoVenda) - 1) : 0;
+  const lucroEcon = lucro != null ? lucro - oport : null;
+  const vendaMin = custo / (1 - (p.corrPct + p.impPct + p.margemMin) / 100);
+  const vendaEq = custo / (1 - (p.corrPct + p.impPct) / 100);
+  let veredito = null;
+  if (lucro != null && custo) {
+    if (margem * 100 >= p.margemMin && lucroEcon > 0) veredito = "viavel";
+    else if (lucro > 0) veredito = "atencao";
+    else veredito = "inviavel";
+  }
+  return { ...p, custo, corr, imp, receitaLiq, lucro, margem, roi, meses, roiMes, oport, lucroEcon, vendaMin, vendaEq, veredito };
+}
+const VEREDITO = {
+  viavel: ["✅", "Viável", "Margem acima da mínima e lucro maior que deixar o dinheiro aplicado."],
+  atencao: ["⚠️", "Atenção", "Dá lucro, mas a margem está abaixo da mínima ou rende menos que o custo de oportunidade."],
+  inviavel: ["⛔", "Inviável", "Com esses números a obra dá prejuízo."],
+};
+
+/* =========================================================
+   LISTA DE OBRAS
+   ========================================================= */
+let filtro = "ativas", busca = "";
+const ATIVA = o => !["vendida", "descartada"].includes(o.status);
+
+function render() {
+  const A = obras.map(o => ({ o, a: analisar(o) }));
+  const ativas = A.filter(x => ATIVA(x.o) && x.o.status !== "estudo");
+  const andamento = A.filter(x => x.o.status === "obra");
+  const cap = ativas.reduce((s, x) => s + x.a.aplicado, 0);
+  const falta = ativas.reduce((s, x) => s + x.a.faltaObra, 0);
+  const prev = ativas.filter(x => x.a.lucro != null);
+  const lucroPrev = prev.reduce((s, x) => s + x.a.lucro, 0);
+  const vend = A.filter(x => x.a.vendaReal);
+  const lucroReal = vend.reduce((s, x) => s + x.a.lucro, 0);
+  const estudos = A.filter(x => x.o.status === "estudo").length;
+
+  kAnd.textContent = andamento.length; kAndN.textContent = `${ativas.length} ativa(s) · ${estudos} em estudo`;
+  kCap.textContent = brl(cap); kCapN.textContent = "terreno + documentação + gastos";
+  kFalta.textContent = brl(falta); kFaltaN.textContent = "para concluir as obras ativas";
+  kPrev.textContent = brl(lucroPrev); kPrev.className = "valor " + cls(lucroPrev);
+  kPrevN.textContent = prev.length ? `margem média ${pct(lucroPrev / prev.reduce((s, x) => s + x.a.venda, 0))}` : "informe o valor de venda";
+  kReal.textContent = brl(lucroReal); kReal.className = "valor " + cls(lucroReal);
+  kRealN.textContent = `${vend.length} casa(s) vendida(s)`;
+
+  const r1b = cfg.cubs.find(c => c.padrao === "R1-B" && c.valor) || cfg.cubs.find(c => c.padrao === "R1-B");
+  avisoCub.innerHTML = !r1b || !r1b.valor ? `<div class="nota-box" style="border-color:var(--alerta);margin:0">⚠ CUB ainda sem valor: as estimativas usam ${brl2(cfg.m2)}/m². <a href="#" id="lnkCub" style="color:var(--primaria);font-weight:600">🔄 Atualizar CUB</a></div>`
+    : cubVelho(r1b) ? `<div class="nota-box" style="border-color:var(--alerta);margin:0">⚠ O CUB ${esc(r1b.uf)} R1-B é de ${mesBR(r1b.mes)}. Já deve ter saído um valor mais novo. <a href="#" id="lnkCub" style="color:var(--primaria);font-weight:600">🔄 Atualizar CUB</a></div>`
+    : `<div class="sub">📏 CUB ${esc(r1b.uf)} R1-B: <b>${brl2(r1b.valor)}/m²</b> (${mesBR(r1b.mes)}) · <a href="#" id="lnkCub" style="color:var(--primaria)">atualizar</a></div>`;
+  document.getElementById("lnkCub").onclick = e => { e.preventDefault(); abrirAtuCub(r1b?.uf, r1b?.regiao); };
+
+  const grupos = { ativas: ["Ativas", x => ATIVA(x.o)], ...Object.fromEntries(Object.entries(STATUS).map(([k, n]) => [k, [n, x => x.o.status === k]])), todas: ["Todas", () => true] };
+  filtros.innerHTML = Object.entries(grupos).filter(([k, [, f]]) => ["ativas", "todas"].includes(k) || A.some(f))
+    .map(([k, [n, f]]) => `<button class="chip ${filtro === k ? "ativo" : ""}" data-f="${k}">${n} <small>${A.filter(f).length}</small></button>`).join("")
+    + `<input class="busca" id="inBusca" placeholder="Buscar…" value="${esc(busca)}">`;
+  filtros.querySelectorAll(".chip").forEach(b => b.onclick = () => { filtro = b.dataset.f; render(); });
+  inBusca.oninput = () => { busca = inBusca.value; desenharLista(A, grupos); };
+  desenharLista(A, grupos);
+  painelHome();
+}
+
+/* =========================================================
+   PAINEL INICIAL: em execução, a pagar na semana, materiais
+   ========================================================= */
+function etapaDaVez(o) {
+  // etapas em andamento; se nenhuma, a primeira não concluída (é a próxima a começar)
+  const and = o.etapas.filter(e => e.status === "andamento" || e.status === "pausada");
+  const pend = o.etapas.filter(e => e.status !== "concluida");
+  const prox = o.etapas.find(e => e.status === "nao" && !and.includes(e));
+  return { and, prox, aIniciar: !and.length ? pend[0] : null };
+}
+/* Lista de materiais de uma etapa numa obra:
+   1) padrão da etapa (biblioteca editável em 📦 Materiais), menos os que a obra escondeu
+   2) itens de material do orçamento da etapa
+   3) materiais cadastrados manualmente só para esta obra */
+/* Quantidade: a da obra (e.matQtd) tem prioridade sobre a sugerida pela lista padrão / orçamento */
+const bibliotecaDe = nome => (cfg.materiais[nome] || []).map(m => ({ nome: m.nome, crit: !!m.crit, qtd: m.qtd ?? null, un: m.un || "", origem: "padrao" }));
+function materiaisDe(o, e) {
+  const ocultos = e.matOcultos || [];
+  const lista = bibliotecaDe(e.nome).filter(m => !ocultos.includes(m.nome));
+  const tem = n => lista.some(b => b.nome.toLowerCase() === n.toLowerCase());
+  e.itens.filter(i => i.tipo !== "mao" && i.desc && !tem(i.desc))
+    .forEach(i => lista.push({ nome: i.desc, crit: false, qtd: i.qtd ?? null, un: i.un || "", origem: "orc" }));
+  (e.matExtra || []).filter(m => !tem(m.nome)).forEach(m => lista.push({ nome: m.nome, crit: !!m.crit, qtd: m.qtd ?? null, un: m.un || "", origem: "obra" }));
+  return lista.map(m => {
+    const aj = e.matQtd?.[m.nome];
+    return { ...m, sug: qtdTxt(m), ...(aj ? { qtd: aj.qtd, un: aj.un ?? m.un, ajustada: true } : {}), ok: !!o.materiais?.[e.id]?.[m.nome] };
+  });
+}
+/* Lê "40 sacos", "2,5 m³" ou só "40" em { qtd, un } */
+function lerQtd(txt) {
+  const m = String(txt || "").trim().match(/^([\d.,]+)\s*(.*)$/);
+  if (!m) return { qtd: null, un: String(txt || "").trim() };
+  let n = m[1]; if (n.includes(",")) n = n.replace(/\./g, "").replace(",", ".");
+  return { qtd: parseFloat(n), un: m[2].trim() };
+}
+function addMaterialObra(o, e, nome, crit, qtd, un) {
+  nome = nome.trim(); if (!nome) return false;
+  e.matExtra ||= [];
+  const q = typeof qtd === "number" || qtd == null ? { qtd: qtd ?? null, un: un || "" } : (un ? { qtd: lerQtd(qtd).qtd, un } : lerQtd(qtd));
+  if (e.matOcultos?.includes(nome)) { e.matOcultos = e.matOcultos.filter(n => n !== nome); if (q.qtd != null) setQtdObra(e, nome, q.qtd, q.un); return true; }
+  if (materiaisDe(o, e).some(m => m.nome.toLowerCase() === nome.toLowerCase())) { alert(`"${nome}" já está na lista desta etapa.`); return false; }
+  e.matExtra.push({ nome, crit: !!crit, qtd: isNaN(q.qtd) ? null : q.qtd, un: q.un }); return true;
+}
+function setQtdObra(e, nome, qtd, un) {
+  const ex = (e.matExtra || []).find(m => m.nome === nome);
+  if (ex) { ex.qtd = qtd; ex.un = un; return; }              // material só da obra: grava nele
+  e.matQtd ||= {};
+  if (qtd == null && !un) delete e.matQtd[nome]; else e.matQtd[nome] = { qtd, un };
+}
+function removerMaterialObra(o, e, nome, origem) {
+  if (origem === "obra") e.matExtra = (e.matExtra || []).filter(m => m.nome !== nome);
+  else if (origem === "padrao") { e.matOcultos ||= []; if (!e.matOcultos.includes(nome)) e.matOcultos.push(nome); }
+  if (e.matQtd) delete e.matQtd[nome];
+  if (o.materiais?.[e.id]) delete o.materiais[e.id][nome];
+}
+function painelHome() {
+  const h = hoje(), emObra = obras.filter(o => ["obra", "planejamento"].includes(o.status));
+
+  // ---- 🚧 Em execução
+  const execs = obras.filter(o => o.status === "obra" || (o.status === "planejamento" && o.etapas.some(e => e.status !== "nao")));
+  phExec.innerHTML = execs.length ? execs.map(o => {
+    const { and, prox, aIniciar } = etapaDaVez(o), a = analisar(o);
+    const linhas = and.length ? and.map(e => {
+      const resta = e.fimPrev ? dias(h, e.fimPrev) : null;
+      return `<div style="margin-top:5px">
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="st-${e.status}">● ${esc(e.nome)}${e.status === "pausada" ? " (pausada)" : ""}</span><b>${e.pronto || 0}%</b></div>
+        <div class="trilho" style="margin:3px 0"><div class="f" style="width:${e.pronto || 0}%;background:${e.status === "pausada" ? "var(--alerta)" : resta < 0 ? "var(--perigo)" : "var(--primaria)"}"></div></div>
+        <div class="sub">${resta == null ? "sem prazo previsto" : resta < 0 ? `<span class="vermelho">${-resta} dia(s) além do prazo</span>` : resta === 0 ? `<span class="amarelo">termina hoje</span>` : `termina em ${resta} dia(s) · ${dataBR(e.fimPrev)}`}${e.resp ? ` · 👷 ${esc(e.resp)}` : ""}</div></div>`;
+    }).join("") : `<div class="sub amarelo" style="margin-top:4px">Nenhuma etapa em andamento${aIniciar ? ` · próxima: <b>${esc(aIniciar.nome)}</b>${aIniciar.iniPrev ? ` (prevista ${dataBR(aIniciar.iniPrev)})` : ""}` : ""}</div>`;
+    return `<div class="ph-item"><div class="t"><b data-abrir="${o.id}">${esc(o.nome)}</b><span class="sub">obra ${pct(a.fisico, 0)}</span></div>${linhas}
+      ${and.length && prox ? `<div class="sub" style="margin-top:4px">Depois: ${esc(prox.nome)}${prox.iniPrev ? ` · ${dataBR(prox.iniPrev)}` : ""}</div>` : ""}</div>`;
+  }).join("") : `<div class="sub">Nenhuma obra em execução. Quando você marcar uma etapa como <b>Em andamento</b> (aba 🚧 Acompanhamento), ela aparece aqui.</div>`;
+
+  // ---- 🧾 A pagar até domingo (inclui vencidas)
+  const d = new Date(h + "T12:00:00"), dom = somaDias(h, (7 - d.getDay()) % 7);
+  phVencTit.innerHTML = `🧾 A pagar esta semana <span class="sub">até dom ${dataBR(dom).slice(0, 5)}</span>`;
+  const venc = obras.flatMap(o => o.gastos.filter(g => !g.pago && (g.venc || g.data) <= dom).map(g => ({ o, g, dt: g.venc || g.data })))
+    .sort((x, y) => x.dt.localeCompare(y.dt));
+  const totV = venc.reduce((s, x) => s + x.g.valor, 0), atras = venc.filter(x => x.dt < h);
+  const futuras = obras.flatMap(o => o.gastos.filter(g => !g.pago && (g.venc || g.data) > dom)).reduce((s, g) => s + g.valor, 0);
+  phVenc.innerHTML = venc.length ? `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><b style="font-size:20px">${brl2(totV)}</b>
+      <span class="sub">${atras.length ? `<span class="vermelho">${atras.length} vencida(s) · ${brl(atras.reduce((s, x) => s + x.g.valor, 0))}</span>` : `${venc.length} conta(s)`}</span></div>
+    ${venc.map(({ o, g, dt }) => {
+      const dd = new Date(dt + "T12:00:00"), cl = dt < h ? "vencida" : dt === h ? "hoje" : "";
+      return `<div class="ph-venc ${cl}"><div class="dia"><b>${dt.slice(8, 10)}</b><span>${dt < h ? "venc." : dt === h ? "hoje" : dd.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span></div>
+        <div><div style="font-size:13px">${esc(g.desc)}${g.forn ? ` <span class="sub">· ${esc(g.forn)}</span>` : ""}</div><div class="sub">${esc(o.nome)} · ${CATS[g.cat]}</div></div>
+        <div style="text-align:right"><b style="font-size:13px">${brl2(g.valor)}</b><br><button class="lnk azul" data-pagar="${o.id}:${g.id}" style="font-size:12px">✔ pagar</button></div></div>`;
+    }).join("")}
+    ${futuras ? `<div class="sub" style="margin-top:8px">Depois desta semana: ${brl(futuras)} a pagar</div>` : ""}`
+    : `<div class="sub">Nada a pagar até domingo. 🎉${futuras ? `<br>Depois desta semana: ${brl(futuras)} a pagar.` : ""}<br><br>Para aparecer aqui, lance o gasto com <b>vencimento</b> na aba 💸 Custos da obra.</div>`;
+
+  // ---- 📦 Materiais da etapa em execução (e prévia da próxima)
+  let faltam = 0, criticos = 0;
+  const grupos = emObra.flatMap(o => {
+    const { and, prox, aIniciar } = etapaDaVez(o);
+    const atuais = and.length ? and : aIniciar ? [aIniciar] : [];
+    if (!atuais.length) return [];
+    return [{ o, atuais, prox: and.length ? prox : null, aIniciar: !and.length }];
+  });
+  phMat.innerHTML = grupos.length ? grupos.map(({ o, atuais, prox, aIniciar }) => atuais.map(e => {
+    const ms = materiaisDe(o, e), f = ms.filter(m => !m.ok);
+    faltam += f.length; criticos += f.filter(m => m.crit).length;
+    const pm = prox ? materiaisDe(o, prox) : [];
+    return `<div class="mat-grupo">
+      <h5><span><span data-abrir="${o.id}" style="cursor:pointer">${esc(o.nome)}</span> · <span class="azul">${esc(e.nome)}</span>${aIniciar ? ` <span class="sub">(vai começar)</span>` : ""}</span>
+        <span class="sub">${ms.length ? `${ms.length - f.length}/${ms.length} na obra` : ""}</span></h5>
+      ${ms.length ? `<div class="mats">${ms.map(m => `<label class="${m.ok ? "ok" : ""}"><input type="checkbox" data-mat="${o.id}|${e.id}|${esc(m.nome)}" ${m.ok ? "checked" : ""}>
+        <span>${esc(m.nome)}${qtdTxt(m) ? ` <b class="sub">· ${esc(qtdTxt(m))}</b>` : ""}${m.crit && !m.ok ? ` <span class="crit">crítico</span>` : ""}</span></label>`).join("")}</div>`
+        : `<div class="sub">Sem materiais para esta etapa. Inclua abaixo ou na lista padrão (📦 Materiais).</div>`}
+      <div class="add-rapido"><input placeholder="+ material só nesta obra" data-addmat="${o.id}|${e.id}"><button class="btn secundario" data-addmatb="${o.id}|${e.id}">+</button></div>
+      ${pm.length ? `<details class="proxima"><summary>Comprar com antecedência para <b>${esc(prox.nome)}</b> (${pm.filter(m => !m.ok).length} itens)</summary>
+        <div class="mats" style="margin-top:6px">${pm.map(m => `<label class="${m.ok ? "ok" : ""}"><input type="checkbox" data-mat="${o.id}|${prox.id}|${esc(m.nome)}" ${m.ok ? "checked" : ""}><span>${esc(m.nome)}${qtdTxt(m) ? ` <b class="sub">· ${esc(qtdTxt(m))}</b>` : ""}${m.crit && !m.ok ? ` <span class="crit">crítico</span>` : ""}</span></label>`).join("")}</div></details>` : ""}
+    </div>`;
+  }).join("")).join("") : `<div class="sub">Sem obras em andamento. A lista aparece quando uma obra tem uma etapa em execução ou prestes a começar.</div>`;
+  phMatRes.innerHTML = grupos.length ? (faltam ? `faltam ${faltam}${criticos ? ` · <span class="vermelho">${criticos} crítico(s)</span>` : ""}` : `<span class="verde">tudo na obra ✔</span>`) : "";
+
+  // ---- Ações
+  document.querySelectorAll(".painel-home [data-abrir]").forEach(b => b.onclick = () => abrir(b.dataset.abrir));
+  phVenc.querySelectorAll("[data-pagar]").forEach(b => b.onclick = () => {
+    const [oid, gid] = b.dataset.pagar.split(":"), g = obras.find(o => o.id === oid).gastos.find(x => x.id === gid);
+    if (!confirm(`Marcar como pago: ${g.desc} · ${brl2(g.valor)}?`)) return;
+    g.pago = true; if (g.venc) g.data = g.venc > h ? h : g.venc; salvar(); render();
+  });
+  phMat.querySelectorAll("[data-mat]").forEach(c => c.onchange = () => {
+    const [oid, eid, nome] = c.dataset.mat.split("|"), o = obras.find(x => x.id === oid);
+    o.materiais ||= {}; o.materiais[eid] ||= {};
+    if (c.checked) o.materiais[eid][nome] = true; else delete o.materiais[eid][nome];
+    salvar(); painelHome();
+  });
+  const addRapido = chave => {
+    const [oid, eid] = chave.split("|"), o = obras.find(x => x.id === oid), e = o.etapas.find(x => x.id === eid);
+    const inp = phMat.querySelector(`[data-addmat="${chave}"]`);
+    if (addMaterialObra(o, e, inp.value)) { salvar(); painelHome(); }
+  };
+  phMat.querySelectorAll("[data-addmatb]").forEach(b => b.onclick = () => addRapido(b.dataset.addmatb));
+  phMat.querySelectorAll("[data-addmat]").forEach(i => i.onkeydown = ev => { if (ev.key === "Enter") addRapido(i.dataset.addmat); });
+}
+
+/* =========================================================
+   📦 BIBLIOTECA DE MATERIAIS (padrão para todas as obras)
+   ========================================================= */
+let libSel = ETAPAS_PADRAO[0][0];
+function renderLib() {
+  const nomes = [...new Set([...ETAPAS_PADRAO.map(([n]) => n), ...Object.keys(cfg.materiais), ...obras.flatMap(o => o.etapas.map(e => e.nome))])];
+  if (!nomes.includes(libSel)) libSel = nomes[0];
+  libEtapas.innerHTML = nomes.map(n => `<div class="lib-et ${n === libSel ? "ativo" : ""}" data-n="${esc(n)}"><span>${esc(n)}</span><span class="sub">${(cfg.materiais[n] || []).length}</span></div>`).join("")
+    + `<div class="add-rapido" style="margin-top:10px"><input id="libNovaEtapa" placeholder="Nova etapa (nome igual ao da obra)"><button class="btn secundario" id="libAddEtapa">+</button></div>`;
+  libEtapas.querySelectorAll(".lib-et").forEach(d => d.onclick = () => { libSel = d.dataset.n; renderLib(); });
+  libAddEtapa.onclick = () => { const n = libNovaEtapa.value.trim(); if (!n) return; cfg.materiais[n] ||= []; libSel = n; salvarCfg(); renderLib(); };
+  const lista = cfg.materiais[libSel] || [];
+  const usam = obras.filter(o => o.etapas.some(e => e.nome === libSel)).length;
+  libTitulo.innerHTML = `${esc(libSel)} <span class="sub">· ${lista.length} materiais · ${lista.filter(m => m.crit).length} críticos${usam ? ` · ${usam} obra(s) com esta etapa` : ""}</span>`;
+  libRestaurar.hidden = !MATERIAIS_ETAPA[libSel];
+  libExcluirEtapa.hidden = !!ETAPAS_PADRAO.find(([n]) => n === libSel);
+  libLista.innerHTML = lista.length ? lista.map((m, i) => `<tr data-i="${i}">
+      <td><input data-k="nome" value="${esc(m.nome)}"></td>
+      <td class="num"><input data-k="qtd" type="number" step="any" class="w-num" style="width:85px" value="${m.qtd ?? ""}"></td>
+      <td><input data-k="un" value="${esc(m.un || "")}" list="unidades"></td>
+      <td><input type="checkbox" data-k="crit" ${m.crit ? "checked" : ""} style="width:auto"></td>
+      <td><button class="lnk azul" data-mv="-1" ${i === 0 ? "disabled" : ""} title="Subir">▲</button><button class="lnk azul" data-mv="1" ${i === lista.length - 1 ? "disabled" : ""} title="Descer">▼</button></td>
+      <td><button class="lnk" data-del title="Remover">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="6" class="sub" style="text-align:center;padding:16px">Nenhum material nesta etapa.</td></tr>`;
+  libLista.querySelectorAll("[data-k]").forEach(inp => inp.onchange = () => {
+    const m = lista[+inp.closest("tr").dataset.i];
+    if (inp.dataset.k === "crit") m.crit = inp.checked;
+    else if (inp.dataset.k === "qtd") m.qtd = inp.value === "" ? null : parseFloat(inp.value);
+    else if (inp.dataset.k === "un") m.un = inp.value.trim();
+    else {
+      const novo = inp.value.trim(); if (!novo) { inp.value = m.nome; return; }
+      // mantém as marcações "tem na obra" ao renomear
+      obras.forEach(o => o.etapas.filter(e => e.nome === libSel).forEach(e => { const mk = o.materiais?.[e.id]; if (mk?.[m.nome]) { mk[novo] = true; delete mk[m.nome]; } }));
+      m.nome = novo; salvar();
+    }
+    salvarCfg(); renderLib(); painelHome();
+  });
+  libLista.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
+    const i = +b.closest("tr").dataset.i, j = i + +b.dataset.mv; [lista[i], lista[j]] = [lista[j], lista[i]]; salvarCfg(); renderLib(); painelHome();
+  });
+  libLista.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    lista.splice(+b.closest("tr").dataset.i, 1); salvarCfg(); renderLib(); painelHome();
+  });
+}
+libAdd.onclick = () => {
+  const n = libNovo.value.trim(); if (!n) return;
+  const lista = cfg.materiais[libSel] ||= [];
+  if (lista.some(m => m.nome.toLowerCase() === n.toLowerCase())) return alert("Esse material já está na lista.");
+  lista.push({ nome: n, crit: libNovoCrit.checked, qtd: libNovoQtd.value === "" ? null : parseFloat(libNovoQtd.value), un: libNovoUn.value.trim() });
+  libNovo.value = libNovoQtd.value = libNovoUn.value = ""; libNovoCrit.checked = false; libNovo.focus();
+  salvarCfg(); renderLib(); painelHome();
+};
+libNovo.onkeydown = libNovoQtd.onkeydown = libNovoUn.onkeydown = e => { if (e.key === "Enter") libAdd.click(); };
+libRestaurar.onclick = () => {
+  if (!confirm(`Voltar a lista de "${libSel}" para o padrão? Os materiais que você incluiu nesta etapa serão removidos da lista padrão.`)) return;
+  cfg.materiais[libSel] = matPadrao(libSel); salvarCfg(); renderLib(); painelHome();
+};
+libExcluirEtapa.onclick = () => {
+  if (!confirm(`Excluir a lista de materiais da etapa "${libSel}"?`)) return;
+  delete cfg.materiais[libSel]; salvarCfg(); renderLib(); painelHome();
+};
+
+function desenharLista(A, grupos) {
+  const q = busca.toLowerCase();
+  const vis = A.filter((grupos[filtro] || grupos.ativas)[1]).filter(x => !q || `${x.o.nome} ${x.o.endereco} ${x.o.obs}`.toLowerCase().includes(q));
+  lista.innerHTML = vis.length ? vis.map(({ o, a }) => cardObra(o, a)).join("")
+    : `<div class="vazio" style="grid-column:1/-1"><div class="icone">🏗️</div>Nenhuma obra aqui. Clique em <b>+ Novo estudo / obra</b> para fazer a análise de viabilidade de uma casa.</div>`;
+  lista.querySelectorAll(".obra").forEach(c => c.onclick = () => abrir(c.dataset.id));
+}
+
+function cardObra(o, a) {
+  const info = `${esc(o.endereco || "")}${o.area ? ` · ${num(o.area)} m²` : ""}${o.quartos ? ` · ${o.quartos} qto` : ""}`;
+  const topo = `<div class="topo"><div><div class="nome">${esc(o.nome || "Sem nome")}</div><div class="sub">${info}</div></div><span class="badge s-${o.status}">${STATUS[o.status]}</span></div>`;
+  if (o.status === "estudo" || o.status === "descartada") {
+    const v = a.via, vd = VEREDITO[v.veredito];
+    return `<div class="card obra" data-id="${o.id}">${topo}
+      ${vd ? `<div style="margin-top:10px;font-weight:600" class="v-${v.veredito}">${vd[0]} ${vd[1]}</div>` : `<div class="sub" style="margin-top:10px">Preencha terreno, área e venda na aba Viabilidade</div>`}
+      <div class="linhas">
+        <div><span class="sub">Custo total</span><b>${brl(v.custo || null)}</b></div>
+        <div><span class="sub">Venda prevista</span><b>${brl(v.venda || null)}</b></div>
+        <div><span class="sub">Lucro</span><b class="${cls(v.lucro)}">${brl(v.lucro)}</b></div>
+      </div>
+      <div class="sub" style="margin-top:8px">Margem ${pct(v.margem)} · retorno ${pct(v.roiMes, 2)} a.m. · CUB ${brl(a.cub)}/m²</div></div>`;
+  }
+  const alertas = [];
+  if (a.atraso > 0) alertas.push(`<span class="vermelho">⏰ ${a.atraso} dia(s) de atraso na entrega</span>`);
+  if (a.atrasadas.length) alertas.push(`<span class="amarelo">⏳ ${a.atrasadas.length} etapa(s) passaram do prazo</span>`);
+  if (o.status === "obra" && a.orcObra && a.financeiro - a.fisico > 0.1) alertas.push(`<span class="amarelo">⚠ gasto ${pct(a.financeiro - a.fisico)} à frente do avanço</span>`);
+  if (a.estouro > 0) alertas.push(`<span class="vermelho">💸 etapas estouraram ${brl(a.estouro)}${a.estouro > a.contingencia ? " (acima da contingência)" : ""}</span>`);
+  if (a.aPagar > 0) alertas.push(`<span class="amarelo">🧾 ${brl(a.aPagar)} a pagar</span>`);
+  const prevM = a.previstoHoje != null && o.status === "obra" ? `<div class="m" style="left:${a.previstoHoje * 100}%" title="Previsto para hoje: ${pct(a.previstoHoje)}"></div>` : "";
+  return `<div class="card obra" data-id="${o.id}">${topo}
+    <div class="prog"><div class="rot"><span>Avanço da obra${a.previstoHoje != null && o.status === "obra" ? ` · previsto ${pct(a.previstoHoje, 0)}` : ""}</span><b>${pct(a.fisico)}</b></div>
+      <div class="trilho"><div class="f" style="width:${a.fisico * 100}%;background:var(--primaria)"></div>${prevM}</div></div>
+    <div class="prog"><div class="rot"><span>Orçamento usado · ${brl(a.gastoObra)} de ${brl(a.orcObra)}</span><b class="${a.financeiro > 1 ? "vermelho" : ""}">${pct(a.financeiro)}</b></div>
+      <div class="trilho"><div class="f" style="width:${Math.min(a.financeiro, 1) * 100}%;background:${a.financeiro > 1 ? "var(--perigo)" : a.financeiro - a.fisico > .1 ? "var(--alerta)" : "var(--sucesso)"}"></div></div></div>
+    ${a.atual.length ? `<div class="etapa-atual">🚧 Agora: <b>${esc(a.atual.join(", "))}</b></div>` : ""}
+    <div class="linhas">
+      <div><span class="sub">Custo projetado</span><b>${brl(a.custoProj)}</b></div>
+      <div><span class="sub">${a.vendaReal ? "Vendida por" : "Venda prevista"}</span><b>${brl(a.venda || null)}</b></div>
+      <div><span class="sub">${a.vendaReal ? "Lucro" : "Lucro previsto"}</span><b class="${cls(a.lucro)}">${brl(a.lucro)}</b></div>
+    </div>
+    ${alertas.length ? `<div class="alerta-txt">${alertas.slice(0, 3).join("<br>")}</div>` : ""}
+    <div class="sub" style="margin-top:8px">Início ${dataBR(o.inicio)} · Previsão ${dataBR(o.previsao)}${o.fim ? ` · Fim ${dataBR(o.fim)}` : ""}</div>
+  </div>`;
+}
+
+/* =========================================================
+   TABELA CUB
+   ========================================================= */
+function renderCub() {
+  const velhos = cfg.cubs.filter(c => obras.some(o => o.v.cubId === c.id || !o.v.cubId) && cubVelho(c));
+  cubAviso.innerHTML = cfg.cubs.some(c => !c.valor) ? `<div class="nota-box" style="border-color:var(--alerta)">⚠ Há padrões <b>sem valor</b>. Clique em <b>🔄 Atualizar CUB</b> para preencher com o valor oficial do mês.</div>`
+    : velhos.length ? `<div class="nota-box" style="border-color:var(--alerta)">⚠ CUB desatualizado: ${esc(velhos.map(c => `${c.padrao} de ${mesBR(c.mes)}`).join(", "))}. Clique em <b>🔄 Atualizar CUB</b>.</div>` : "";
+  tCub.innerHTML = cfg.cubs.length ? cfg.cubs.map(c => {
+    const ant = c.hist[c.hist.length - 1], varr = ant && c.valor ? c.valor / ant.valor - 1 : null;
+    return `<tr data-c="${c.id}">
+      <td><select data-k="uf" style="width:70px"><option></option>${UFS.map(u => `<option ${u === c.uf ? "selected" : ""}>${u}</option>`).join("")}</select></td>
+      <td><input data-k="regiao" value="${esc(c.regiao)}" placeholder="Ex.: Nova Xavantina"></td>
+      <td><select data-k="padrao">${PADROES_CUB.map(p => `<option ${p === c.padrao ? "selected" : ""}>${p}</option>`).join("")}</select></td>
+      <td><input data-k="mes" type="month" value="${esc(c.mes)}" style="width:150px">${!c.valor ? "" : cubVelho(c) ? ` <span class="amarelo" title="Mais de 2 meses de defasagem">⚠ velho</span>` : ` <span class="verde">✔</span>`}</td>
+      <td class="num"><input data-k="valor" type="number" step="any" class="w-num" value="${c.valor ?? ""}"></td>
+      <td class="num ${cls(varr)}" title="${ant ? `Antes: ${brl2(ant.valor)} (${mesBR(ant.mes)})` : ""}">${varr == null ? "—" : (varr > 0 ? "+" : "") + pct(varr, 2)}</td>
+      <td class="num">${obras.filter(o => o.v.cubId === c.id).length}</td>
+      <td><button class="lnk" data-del="${c.id}">✕</button></td></tr>`;
+  }).join("")
+    : `<tr><td colspan="8" class="sub" style="text-align:center;padding:20px">Nenhum CUB cadastrado. Enquanto isso, as obras usam ${brl2(cfg.m2)}/m² (definido em ⚙ Parâmetros).</td></tr>`;
+  tCub.querySelectorAll("input,select").forEach(i => i.onchange = () => {
+    const c = cfg.cubs.find(x => x.id === i.closest("tr").dataset.c);
+    if (i.dataset.k === "valor") { const v = parseFloat(i.value) || null; if (c.valor && v !== c.valor) c.hist.push({ mes: c.mes, valor: c.valor }); c.valor = v; }
+    else c[i.dataset.k] = i.value;
+    salvarCfg(); renderCub(); render();
+  });
+  tCub.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const n = obras.filter(o => o.v.cubId === b.dataset.del).length;
+    if (!confirm(n ? `${n} obra(s) usam este CUB e passarão a usar o valor padrão. Excluir?` : "Excluir este valor de CUB?")) return;
+    cfg.cubs = cfg.cubs.filter(c => c.id !== b.dataset.del); salvarCfg(); renderCub(); render();
+  });
+}
+btnAddCub.onclick = () => {
+  const ult = cfg.cubs[cfg.cubs.length - 1];
+  cfg.cubs.push({ id: uid(), uf: ult?.uf || "", regiao: ult?.regiao || "", padrao: ult?.padrao || "R1-B", mes: "", valor: null, hist: [] });
+  salvarCfg(); renderCub();
+};
+
+/* ---------- Atualizar CUB: abre a tabela oficial e grava os valores do mês ---------- */
+function abrirAtuCub(uf, regiao) {
+  const base = cfg.cubs.find(c => c.uf === uf) || cfg.cubs.find(c => c.uf) || { uf: "MT", regiao: "" };
+  uUf.innerHTML = UFS.map(u => `<option>${u}</option>`).join("");
+  uUf.value = uf || base.uf || "MT"; uRegiao.value = regiao ?? base.regiao ?? "";
+  regioesCub.innerHTML = [...new Set(cfg.cubs.map(c => c.regiao).filter(Boolean))].map(r => `<option value="${esc(r)}">`).join("");
+  padroesCub.innerHTML = PADROES_CUB.map(p => `<option value="${p}">`).join("");
+  // sugestão: mês anterior (o CUB do mês sai no início do mês seguinte)
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  uMes.value = d.toISOString().slice(0, 7);
+  const preencher = () => {
+    uLink.href = urlCub(uUf.value); uLink.textContent = `Abrir a tabela oficial do CUB · ${uUf.value} ↗`;
+    const ex = p => cfg.cubs.find(c => c.uf === uUf.value && c.regiao === uRegiao.value && c.padrao === p);
+    uR1B.placeholder = ex("R1-B")?.valor ? `atual ${num(ex("R1-B").valor)} (${mesBR(ex("R1-B").mes)})` : "ex.: 2.345,67";
+    uPIS.placeholder = ex("PIS")?.valor ? `atual ${num(ex("PIS").valor)} (${mesBR(ex("PIS").mes)})` : "opcional";
+    uR1N.placeholder = ex("R1-N")?.valor ? `atual ${num(ex("R1-N").valor)} (${mesBR(ex("R1-N").mes)})` : "opcional";
+  };
+  uUf.onchange = uRegiao.oninput = preencher; preencher();
+  uR1B.value = uPIS.value = uR1N.value = uOutro.value = uOutroNome.value = "";
+  uRede.textContent = "Se o site não abrir, a rede onde você está pode bloquear o endereço. Tente em outra rede, como o celular ou a internet de casa.";
+  dlgCub.showModal(); uR1B.focus();
+}
+uSalvar.onclick = () => {
+  if (!uMes.value) return alert("Informe o mês de referência.");
+  const pares = [["R1-B", uR1B.value], ["PIS", uPIS.value], ["R1-N", uR1N.value], [uOutroNome.value.trim().toUpperCase(), uOutro.value]]
+    .map(([p, v]) => [p, lerValor(v)]).filter(([p, v]) => p && v);
+  if (!pares.length) return alert("Cole pelo menos o valor do R1-B.");
+  const estranho = pares.find(([, v]) => v < 500 || v > 10000);
+  if (estranho && !confirm(`${estranho[0]} = ${brl2(estranho[1])}/m² parece fora do normal. Salvar mesmo assim?`)) return;
+  pares.forEach(([p, v]) => {
+    let c = cfg.cubs.find(x => x.uf === uUf.value && x.regiao === uRegiao.value.trim() && x.padrao === p);
+    if (!c) { c = { id: uid(), uf: uUf.value, regiao: uRegiao.value.trim(), padrao: p, mes: "", valor: null, hist: [] }; cfg.cubs.push(c); }
+    if (c.valor && (c.valor !== v || c.mes !== uMes.value)) c.hist.push({ mes: c.mes, valor: c.valor });
+    c.valor = v; c.mes = uMes.value;
+  });
+  salvarCfg(); dlgCub.close(); renderCub(); render();
+  if (dlg.open) { const sel = vCub.value; abrirListaCub(); vCub.value = sel; atualizar(); }
+};
+btnAtuCub.onclick = () => abrirAtuCub();
+function abrirListaCub() {
+  vCub.innerHTML = `<option value="">— sem referência (usa ${brl2(cfg.m2)}/m²) —</option>` + cfg.cubs.map(c => `<option value="${c.id}">${esc(cubNome(c))}${cubVelho(c) && c.valor ? " ⚠" : ""}</option>`).join("");
+}
+document.querySelectorAll("[data-vista]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-vista]").forEach(x => x.classList.toggle("ativo", x === b));
+  vistaObras.hidden = b.dataset.vista !== "obras"; vistaCub.hidden = b.dataset.vista !== "cub"; vistaMat.hidden = b.dataset.vista !== "mat";
+  if (b.dataset.vista === "cub") renderCub();
+  if (b.dataset.vista === "mat") renderLib();
+  if (b.dataset.vista === "obras") render();
+});
+
+/* =========================================================
+   FICHA DA OBRA
+   ========================================================= */
+fStatus.innerHTML = Object.entries(STATUS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+gCat.innerHTML = Object.entries(CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+let atual = null, filtroG = "todas", pagAtual = "dados", abertas = new Set();
+
+function novaObra() {
+  const cubUlt = cfg.cubs.find(c => c.padrao === "R1-B" && c.valor) || cfg.cubs.find(c => c.padrao === "R1-B") || cfg.cubs.find(c => c.valor);
+  return normalizar({ id: uid(), nome: `Casa ${String(obras.length + 1).padStart(2, "0")}`, status: "estudo",
+    v: { cubId: cubUlt?.id || "", inicioPrev: "" },
+    etapas: ETAPAS_PADRAO.map(([nome, p]) => ({ id: uid(), nome, pct: p, pronto: 0, status: "nao", itens: [] })), gastos: [], diario: [] });
+}
+function abrir(id, base) {
+  atual = base || structuredClone(id ? obras.find(o => o.id === id) : novaObra());
+  fNome.value = atual.nome || ""; fStatus.value = atual.status;
+  document.querySelectorAll("[data-o]").forEach(el => el.value = atual[el.dataset.o] ?? "");
+  abrirListaCub();
+  document.querySelectorAll("[data-v]").forEach(el => {
+    el.value = atual.v[el.dataset.v] ?? "";
+    if (el.dataset.pad) el.placeholder = `padrão ${num(cfg[el.dataset.pad])}`;
+  });
+  const existe = obras.some(o => o.id === atual.id);
+  btnExcluir.hidden = !existe; btnDuplicar.hidden = !existe;
+  gData.value = hoje(); dData.value = hoje(); filtroG = "todas"; abertas = new Set();
+  trocarPag(id || base ? (atual.status === "estudo" ? "viab" : pagAtual === "dados" ? "acomp" : pagAtual) : "viab");
+  dlg.showModal();
+}
+function lerCampos() {
+  atual.nome = fNome.value.trim(); atual.status = fStatus.value;
+  document.querySelectorAll("[data-o]").forEach(el => {
+    const k = el.dataset.o; atual[k] = el.type === "number" ? (el.value === "" ? null : parseFloat(el.value)) : el.value.trim();
+  });
+  document.querySelectorAll("[data-v]").forEach(el => {
+    const k = el.dataset.v; atual.v[k] = el.type === "number" ? (el.value === "" ? null : parseFloat(el.value)) : el.value;
+  });
+}
+function trocarPag(p) {
+  pagAtual = p;
+  abasF.querySelectorAll("button").forEach(b => b.classList.toggle("ativa", b.dataset.p === p));
+  document.querySelectorAll("[data-pag]").forEach(d => d.hidden = d.dataset.pag !== p);
+  atualizar();
+}
+abasF.querySelectorAll("button").forEach(b => b.onclick = () => trocarPag(b.dataset.p));
+document.querySelectorAll("[data-o],[data-v],#fNome,#fStatus").forEach(el => el.addEventListener("input", () => atualizar(true)));
+
+/* Redesenha a aba visível e o painel lateral. "leve" = só cálculos (não redesenha campos que estão sendo digitados) */
+function atualizar(leve) {
+  lerCampos();
+  const a = analisar(atual);
+  if (pagAtual === "viab") desenharViab(a);
+  if (pagAtual === "orc" && !leve) desenharOrc(a);
+  if (pagAtual === "acomp" && !leve) desenharAcomp(a);
+  if (pagAtual === "custos" && !leve) desenharCustos(a);
+  desenharPainel(a);
+}
+
+/* ---------------- VIABILIDADE ---------------- */
+function desenharViab(a) {
+  const v = a.via, vd = VEREDITO[v.veredito];
+  viaVeredito.innerHTML = vd ? `<div class="veredito v-${v.veredito}"><span class="ic">${vd[0]}</span><div><b style="font-size:16px">${vd[1]}</b><div class="sub">${vd[2]}</div></div></div>`
+    : `<div class="nota-box">Preencha a <b>área construída</b> (aba Dados), o <b>terreno</b> e o <b>valor de venda</b> para ver a análise.</div>`;
+  if (!atual.area) { viaRes.innerHTML = `<div class="nota-box">⚠ Informe a área construída na aba 📋 Dados para estimar a construção pelo CUB.</div>`; return; }
+
+  const linha = (r, val, c = "") => `<div class="calc-linha"><span>${r}</span><span class="${c}">${val}</span></div>`;
+  // análise de sensibilidade: custo da construção × preço de venda
+  const vars = [-10, -5, 0, 5, 10], custos = [-10, 0, 10, 20];
+  const sens = custos.map(dc => `<tr><th>${dc > 0 ? "+" : ""}${dc}%</th>${vars.map(dv => {
+    const s = viab({ ...v, obra: v.obra * (1 + dc / 100), venda: v.venda * (1 + dv / 100) });
+    const cor = s.margem == null ? "" : s.margem * 100 >= v.margemMin ? "var(--sucesso)" : s.margem > 0 ? "var(--alerta)" : "var(--perigo)";
+    return `<td style="color:${cor};${dc === 0 && dv === 0 ? "outline:2px solid var(--primaria);border-radius:4px" : ""}">${pct(s.margem, 0)}</td>`;
+  }).join("")}</tr>`).join("");
+
+  viaRes.innerHTML = `
+    <div class="mini-kpis">
+      <div><span class="sub">Lucro previsto</span><b class="${cls(v.lucro)}">${brl(v.lucro)}</b></div>
+      <div><span class="sub">Margem sobre a venda</span><b class="${v.margem * 100 >= v.margemMin ? "verde" : "amarelo"}">${pct(v.margem)}</b></div>
+      <div><span class="sub">Retorno ao mês (${num(v.meses, 1)} meses)</span><b class="${v.roiMes > v.taxa ? "verde" : "amarelo"}">${pct(v.roiMes, 2)}</b></div>
+      <div><span class="sub">Capital necessário</span><b>${brl(v.custo)}</b></div>
+    </div>
+    <div class="grade2">
+      <div class="bloco">
+        <h4 class="sub" style="margin-bottom:6px">ESTIMATIVA DA CONSTRUÇÃO PELO CUB</h4>
+        ${linha(`${num(atual.area)} m² × ${num(a.fator)} × CUB ${brl2(a.cub)}`, brl2(a.baseCub))}
+        ${atual.v.cubManual ? `<div class="sub" style="margin:-2px 0 4px">CUB manual desta obra</div>`
+          : a.cubRef && a.cubRef.valor && !cubVelho(a.cubRef) ? `<div class="sub" style="margin:-2px 0 4px">${esc(cubNome(a.cubRef))} <span class="verde">✔ atualizado</span></div>`
+          : `<div class="sub amarelo" style="margin:-2px 0 4px">${a.cubRef?.valor ? `⚠ CUB de ${mesBR(a.cubRef.mes)}, desatualizado.` : `⚠ Sem valor de CUB: usando ${brl2(cfg.m2)}/m².`}
+              <a href="#" onclick="abrirAtuCub(${a.cubRef ? `'${a.cubRef.uf}','${esc(a.cubRef.regiao).replace(/'/g, "\\'")}'` : ""});return false" style="color:var(--primaria)">🔄 Atualizar CUB</a></div>`}
+        ${linha(`+ Fundação (${num(a.fund)}%)`, brl2(a.baseCub * a.fund / 100))}
+        ${a.bdi ? linha(`+ BDI / administração (${num(a.bdi)}%)`, brl2(a.baseCub * a.bdi / 100)) : ""}
+        ${linha("+ Ligações, muro e área externa", brl2(a.extras))}
+        <div class="calc-linha total"><span>Estimativa pelo CUB</span><span>${brl2(a.estimativa)}</span></div>
+        ${Math.abs(a.orcObra - a.estimativa) > 1 ? linha("Orçamento detalhado (aba 📐)", brl2(a.orcObra), a.orcObra > a.estimativa ? "vermelho" : "verde") : ""}
+        ${linha(`+ Contingência (${num(a.cont)}%)`, brl2(a.contingencia))}
+        <div class="calc-linha total"><span>Construção total</span><span>${brl2(v.obra)}</span></div>
+        ${linha("Custo final por m²", brl2(v.obra / atual.area), "sub")}
+      </div>
+      <div class="bloco">
+        <h4 class="sub" style="margin-bottom:6px">RESULTADO</h4>
+        ${linha("Venda prevista", brl2(v.venda || null))}
+        ${linha(`− Corretagem (${num(v.corrPct)}%)`, brl2(v.corr))}
+        ${linha(`− Impostos (${num(v.impPct)}%)`, brl2(v.imp))}
+        ${linha(`− Terreno + ITBI/escritura (${num(a.itbi)}%)`, brl2(v.terreno))}
+        ${linha("− Projetos e documentação", brl2(v.doc))}
+        ${linha("− Construção total", brl2(v.obra))}
+        <div class="calc-linha total"><span>Lucro</span><span class="${cls(v.lucro)}">${brl2(v.lucro)}</span></div>
+        ${linha(`Retorno sobre o capital`, pct(v.roi))}
+        ${linha(`− Custo de oportunidade (${num(v.taxa * 100)}% a.m.)`, brl2(v.oport))}
+        <div class="calc-linha total"><span>Lucro acima da aplicação</span><span class="${cls(v.lucroEcon)}">${brl2(v.lucroEcon)}</span></div>
+      </div>
+    </div>
+    <div class="grade2" style="margin-top:16px">
+      <div class="bloco">
+        <h4 class="sub" style="margin-bottom:6px">LIMITES DO NEGÓCIO</h4>
+        ${linha(`🎯 Venda mínima p/ margem de ${num(v.margemMin)}%`, brl(v.vendaMin))}
+        ${linha("Venda para empatar (lucro zero)", brl(v.vendaEq))}
+        ${linha(`🏷️ Máximo a pagar no terreno`, brl(a.via.terrenoMax), a.via.terrenoMax < (atual.v.terreno || 0) ? "vermelho" : "verde")}
+        ${v.venda ? linha("Construção pode subir até (margem mín.)", pct((v.receitaLiq - v.venda * v.margemMin / 100 - v.terreno - v.doc) / v.obra - 1)) : ""}
+        ${atual.area && v.venda ? linha("Venda por m²", brl2(v.venda / atual.area), "sub") : ""}
+      </div>
+      <div class="bloco">
+        <h4 class="sub" style="margin-bottom:6px">SENSIBILIDADE · MARGEM</h4>
+        <table class="sens"><thead><tr><th style="text-align:left">Construção ↓ · Venda →</th>${vars.map(d => `<th>${d > 0 ? "+" : ""}${d}%</th>`).join("")}</tr></thead><tbody>${sens}</tbody></table>
+        <div class="sub" style="margin-top:6px">Verde: acima da margem mínima · Amarelo: lucro abaixo da mínima · Vermelho: prejuízo</div>
+      </div>
+    </div>
+    ${atual.status === "estudo" && v.veredito ? `<div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn secundario" onclick="fStatus.value='descartada';atualizar()">⛔ Descartar estudo</button>
+      <button class="btn" onclick="aprovarEstudo()">✅ Aprovar e iniciar planejamento</button></div>` : ""}`;
+}
+function aprovarEstudo() {
+  fStatus.value = "planejamento"; lerCampos();
+  if (!atual.etapas.some(e => e.iniPrev)) gerarCronograma(true);
+  trocarPag("orc");
+}
+
+/* ---------------- ORÇAMENTO ---------------- */
+function desenharOrc(a) {
+  const det = a.etapas.filter(e => e.detalhado).length;
+  const somaP = atual.etapas.reduce((s, e) => s + (e.pct || 0), 0);
+  const mat = a.etapas.reduce((s, e) => s + (e.detalhado ? e.mat : 0), 0), mao = a.etapas.reduce((s, e) => s + (e.detalhado ? e.mao : 0), 0);
+  orcKpis.innerHTML = `
+    <div><span class="sub">Estimativa pelo CUB</span><b>${brl(a.estimativa)}</b></div>
+    <div><span class="sub">Orçamento da obra</span><b class="${a.orcObra > a.estimativa * 1.02 ? "vermelho" : ""}">${brl(a.orcObra)}</b><span class="sub">${a.estimativa ? `${a.orcObra >= a.estimativa ? "+" : ""}${pct(a.orcObra / a.estimativa - 1)} vs CUB` : ""}</span></div>
+    <div><span class="sub">Etapas detalhadas</span><b>${det} de ${a.etapas.length}</b><span class="sub">${det ? `material ${brl(mat)} · M.O. ${brl(mao)}` : "só estimativa"}</span></div>
+    <div><span class="sub">Soma dos % das etapas</span><b class="${Math.abs(somaP - 100) > .01 ? "vermelho" : "verde"}">${num(somaP, 1)}%</b><span class="sub">${atual.area ? `${brl2(a.orcObra / atual.area)}/m²` : ""}</span></div>`;
+
+  orcEtapas.innerHTML = a.etapas.map(e => `<div class="etapa-orc ${abertas.has(e.id) ? "" : "fechada"}" data-e="${e.id}">
+      <div class="cab">
+        <span>${abertas.has(e.id) ? "▾" : "▸"}</span>
+        <input data-k="nome" value="${esc(e.nome)}" onclick="event.stopPropagation()">
+        <span class="num" onclick="event.stopPropagation()"><input class="w-pct" type="number" step="any" data-k="pct" value="${e.pct ?? ""}" title="% sobre o custo da construção" ${e.detalhado ? "disabled" : ""}></span>
+        <span class="num sub">${e.detalhado ? `${e.itens.length} itens` : `estim. ${brl(e.orcEst)}`}</span>
+        <b class="num">${brl(e.orc)}</b>
+        <button class="lnk" data-del="${e.id}" title="Remover etapa" onclick="event.stopPropagation()">✕</button>
+      </div>
+      <div class="corpo">
+        <table>
+          <thead><tr><th>Descrição</th><th>Tipo</th><th>Un.</th><th class="num">Qtd</th><th class="num">Valor unit.</th><th class="num">Total</th><th></th></tr></thead>
+          <tbody>${e.itens.map(i => `<tr data-i="${i.id}">
+            <td><input data-ik="desc" value="${esc(i.desc)}"></td>
+            <td><select data-ik="tipo" style="width:120px"><option value="mat" ${i.tipo !== "mao" ? "selected" : ""}>Material</option><option value="mao" ${i.tipo === "mao" ? "selected" : ""}>Mão de obra</option></select></td>
+            <td><input class="w-un" data-ik="un" value="${esc(i.un)}"></td>
+            <td class="num"><input class="w-pct" type="number" step="any" data-ik="qtd" value="${i.qtd ?? ""}"></td>
+            <td class="num"><input class="w-num" type="number" step="any" data-ik="unit" value="${i.unit ?? ""}"></td>
+            <td class="num">${brl2((i.qtd || 0) * (i.unit || 0))}</td>
+            <td><button class="lnk" data-di="${i.id}">✕</button></td></tr>`).join("")}</tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button class="btn secundario" data-addi="${e.id}" style="padding:5px 12px;font-size:13px">+ Item</button>
+          <span class="sub">${e.detalhado ? `Material ${brl2(e.mat)} · Mão de obra ${brl2(e.mao)} · Estimativa CUB era ${brl2(e.orcEst)}` : "Sem itens: o orçamento da etapa é a estimativa pelo CUB."}</span>
+        </div>
+      </div>
+    </div>`).join("");
+
+  orcEtapas.querySelectorAll(".cab").forEach(c => c.onclick = () => {
+    const id = c.parentElement.dataset.e; abertas.has(id) ? abertas.delete(id) : abertas.add(id); atualizar();
+  });
+  const etapaDe = el => atual.etapas.find(x => x.id === el.closest(".etapa-orc").dataset.e);
+  orcEtapas.querySelectorAll(".cab input").forEach(i => i.onchange = () => {
+    const e = etapaDe(i); e[i.dataset.k] = i.dataset.k === "nome" ? i.value : (parseFloat(i.value) || 0); atualizar();
+  });
+  orcEtapas.querySelectorAll("[data-ik]").forEach(i => i.onchange = () => {
+    const it = etapaDe(i).itens.find(x => x.id === i.closest("tr").dataset.i);
+    it[i.dataset.ik] = ["qtd", "unit"].includes(i.dataset.ik) ? (parseFloat(i.value) || 0) : i.value; atualizar();
+  });
+  orcEtapas.querySelectorAll("[data-di]").forEach(b => b.onclick = () => { const e = etapaDe(b); e.itens = e.itens.filter(i => i.id !== b.dataset.di); atualizar(); });
+  orcEtapas.querySelectorAll("[data-addi]").forEach(b => b.onclick = () => {
+    const e = atual.etapas.find(x => x.id === b.dataset.addi);
+    e.itens.push({ id: uid(), desc: "", tipo: "mat", un: "un", qtd: 1, unit: 0 }); atualizar();
+    const ult = orcEtapas.querySelector(`[data-e="${e.id}"] tbody tr:last-child input`); ult && ult.focus();
+  });
+  orcEtapas.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const e = atual.etapas.find(x => x.id === b.dataset.del);
+    if ((e.itens.length || atual.gastos.some(g => g.etapa === e.id)) && !confirm(`A etapa "${e.nome}" tem itens ou gastos. Remover mesmo assim? Os gastos ficam sem etapa.`)) return;
+    atual.etapas = atual.etapas.filter(x => x.id !== e.id); atualizar();
+  });
+}
+btnAbrirTodas.onclick = () => { atual.etapas.forEach(e => abertas.add(e.id)); atualizar(); };
+btnFecharTodas.onclick = () => { abertas.clear(); atualizar(); };
+btnAddEtapa.onclick = () => { const e = { id: uid(), nome: "Nova etapa", pct: 0, pronto: 0, status: "nao", itens: [] }; atual.etapas.push(e); abertas.add(e.id); atualizar(); };
+btnRestaurarPct.onclick = () => {
+  if (!confirm("Voltar os % das etapas com nome padrão para a distribuição sugerida?")) return;
+  atual.etapas.forEach(e => { const p = ETAPAS_PADRAO.find(([n]) => n === e.nome); if (p) e.pct = p[1]; }); atualizar();
+};
+
+/* ---------------- ACOMPANHAMENTO ---------------- */
+function gerarCronograma(silencioso) {
+  if (!silencioso && atual.etapas.some(e => e.iniPrev) && !confirm("Substituir as datas previstas de todas as etapas?")) return;
+  const a = analisar(atual);
+  const ini = atual.inicio || atual.v.inicioPrev || hoje();
+  const total = Math.round(a.prazoObra * 30.44);
+  // duração de cada etapa proporcional ao seu peso no orçamento; etapas de acabamento podem se sobrepor levemente
+  let cursor = ini;
+  a.etapas.forEach((e, i) => {
+    const dur = Math.max(Math.round(total * (a.orcObra ? e.orc / a.orcObra : (e.pct || 0) / 100)), 3);
+    const et = atual.etapas.find(x => x.id === e.id);
+    et.iniPrev = cursor; et.fimPrev = somaDias(cursor, dur);
+    cursor = somaDias(et.fimPrev, i >= 3 ? -Math.round(dur * 0.2) : 0);
+  });
+  const fim = atual.etapas.reduce((m, e) => e.fimPrev > m ? e.fimPrev : m, ini);
+  if (!atual.previsao) { atual.previsao = fim; document.querySelector('[data-o="previsao"]').value = fim; }
+  if (!silencioso) atualizar();
+}
+btnGerarCrono.onclick = () => gerarCronograma();
+
+function desenharAcomp(a) {
+  const concl = atual.etapas.filter(e => e.status === "concluida").length;
+  const desv = a.previstoHoje != null ? a.fisico - a.previstoHoje : null;
+  acKpis.innerHTML = `
+    <div><span class="sub">Avanço da obra</span><b>${pct(a.fisico)}</b><span class="sub">${concl} de ${atual.etapas.length} etapas concluídas</span></div>
+    <div><span class="sub">Previsto para hoje</span><b>${pct(a.previstoHoje)}</b><span class="sub ${desv < -0.05 ? "vermelho" : desv > 0 ? "verde" : ""}">${desv == null ? "gere o cronograma" : desv >= 0 ? `adiantada ${pct(desv)}` : `atrasada ${pct(-desv)}`}</span></div>
+    <div><span class="sub">Etapas fora do prazo</span><b class="${a.atrasadas.length ? "vermelho" : "verde"}">${a.atrasadas.length}</b><span class="sub">${esc(a.atrasadas.map(e => e.nome).slice(0, 2).join(", "))}</span></div>
+    <div><span class="sub">Entrega</span><b>${dataBR(atual.fim || atual.previsao)}</b><span class="sub ${a.atraso > 0 ? "vermelho" : ""}">${atual.fim ? "concluída" : a.atraso == null ? "" : a.atraso > 0 ? `${a.atraso} dia(s) de atraso` : `faltam ${-a.atraso} dia(s)`}</span></div>`;
+
+  // Gantt
+  const datas = atual.etapas.flatMap(e => [e.iniPrev, e.fimPrev, e.iniReal, e.fimReal]).filter(Boolean);
+  if (!datas.length) gantt.innerHTML = `<div class="nota-box">Sem datas ainda. Clique em <b>⚡ Gerar cronograma previsto</b>: as datas são distribuídas pelo prazo da obra (aba Viabilidade), a partir do início real ou previsto, proporcionais ao peso de cada etapa no orçamento.</div>`;
+  else {
+    const h = hoje();
+    let min = datas.reduce((m, d) => d < m ? d : m), max = datas.reduce((m, d) => d > m ? d : m);
+    if (h < min) min = h; if (h > max && atual.etapas.some(e => e.status !== "concluida")) max = h;
+    const span = Math.max(dias(min, max), 1), pos = d => dias(min, d) / span * 100;
+    const marcas = []; const d0 = new Date(min + "T12:00:00"); d0.setDate(1);
+    for (let d = new Date(d0); d.toISOString().slice(0, 10) <= max; d.setMonth(d.getMonth() + 1)) {
+      const s = d.toISOString().slice(0, 10); if (s >= min) marcas.push(`<span style="left:${pos(s)}%">${d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" })}</span>`);
+    }
+    gantt.innerHTML = `<div class="gantt">
+      <div class="g-escala"><span></span><div class="marcas">${marcas.join("")}</div></div>
+      ${a.etapas.map(e => {
+        const corReal = e.status === "concluida" ? "var(--sucesso)" : e.status === "pausada" ? "var(--alerta)" : (e.fimPrev && e.fimPrev < h) ? "var(--perigo)" : "var(--primaria)";
+        const fimR = e.fimReal || (e.iniReal ? h : null);
+        return `<div class="g-linha"><div class="g-nome" title="${esc(e.nome)}"><span class="st-${e.status}">●</span> ${esc(e.nome)}</div><div class="g-area">
+          ${e.iniPrev && e.fimPrev ? `<div class="g-prev" style="left:${pos(e.iniPrev)}%;width:${Math.max(pos(e.fimPrev) - pos(e.iniPrev), .5)}%" title="Previsto: ${dataBR(e.iniPrev)} a ${dataBR(e.fimPrev)}"></div>` : ""}
+          ${e.iniReal ? `<div class="g-real" style="left:${pos(e.iniReal)}%;width:${Math.max(pos(fimR) - pos(e.iniReal), .5)}%;background:${corReal}" title="Real: ${dataBR(e.iniReal)} a ${e.fimReal ? dataBR(e.fimReal) : "hoje"} · ${e.pronto || 0}%"></div>` : ""}
+        </div></div>`;
+      }).join("")}
+      <div class="g-hoje" style="left:calc(210px + (100% - 210px) * ${pos(h) / 100})" title="Hoje"></div>
+    </div>
+    <div class="legenda"><span><i style="background:color-mix(in srgb, var(--texto-2) 35%, transparent)"></i>Previsto</span><span><i style="background:var(--primaria)"></i>Em andamento</span>
+      <span><i style="background:var(--sucesso)"></i>Concluída</span><span><i style="background:var(--perigo)"></i>Passou do prazo</span><span><i style="background:var(--alerta)"></i>Pausada</span><span><i style="background:var(--perigo);width:2px"></i>Hoje</span></div>`;
+  }
+
+  tAcomp.innerHTML = atual.etapas.map(e => `<tr data-e="${e.id}">
+      <td style="min-width:170px">${esc(e.nome)}${e.fimPrev && e.status !== "concluida" && e.fimPrev < hoje() ? ` <span class="vermelho" title="Passou do prazo">⏳</span>` : ""}</td>
+      <td><select data-k="status" class="st-${e.status}" style="width:130px">${Object.entries(ST_ETAPA).map(([k, n]) => `<option value="${k}" ${k === e.status ? "selected" : ""}>${n}</option>`).join("")}</select></td>
+      <td><input type="date" class="w-data" data-k="iniPrev" value="${e.iniPrev || ""}"></td>
+      <td><input type="date" class="w-data" data-k="fimPrev" value="${e.fimPrev || ""}"></td>
+      <td><input type="date" class="w-data" data-k="iniReal" value="${e.iniReal || ""}"></td>
+      <td><input type="date" class="w-data" data-k="fimReal" value="${e.fimReal || ""}"></td>
+      <td class="num"><input type="number" class="w-pct" min="0" max="100" step="5" data-k="pronto" value="${e.pronto || 0}"></td>
+      <td><input data-k="resp" value="${esc(e.resp)}" placeholder="Empreiteiro" list="fornecedores" style="min-width:120px"></td></tr>`).join("");
+  tAcomp.querySelectorAll("[data-k]").forEach(i => i.onchange = () => {
+    const e = atual.etapas.find(x => x.id === i.closest("tr").dataset.e), k = i.dataset.k, h = hoje();
+    e[k] = k === "pronto" ? Math.min(Math.max(parseFloat(i.value) || 0, 0), 100) : i.value;
+    // mantém status, datas e % coerentes entre si
+    if (k === "status") {
+      if (e.status === "andamento" && !e.iniReal) e.iniReal = h;
+      if (e.status === "concluida") { e.pronto = 100; e.iniReal ||= h; e.fimReal ||= h; }
+      if (e.status === "nao") { e.pronto = 0; e.iniReal = ""; e.fimReal = ""; }
+      if (e.status !== "concluida" && e.pronto >= 100) e.pronto = 90;
+    }
+    if (k === "pronto") {
+      if (e.pronto >= 100) { e.status = "concluida"; e.iniReal ||= h; e.fimReal ||= h; }
+      else if (e.pronto > 0 && e.status !== "pausada") { e.status = "andamento"; e.iniReal ||= h; e.fimReal = ""; }
+    }
+    if (k === "fimReal" && e.fimReal) { e.status = "concluida"; e.pronto = 100; }
+    if (k === "iniReal" && e.iniReal && e.status === "nao") e.status = "andamento";
+    // a obra começa quando a primeira etapa começa
+    if (e.iniReal && !atual.inicio) { atual.inicio = e.iniReal; document.querySelector('[data-o="inicio"]').value = e.iniReal; if (["estudo", "planejamento"].includes(atual.status)) fStatus.value = "obra"; }
+    if (atual.etapas.every(x => x.status === "concluida") && !atual.fim) {
+      const fim = atual.etapas.reduce((m, x) => (x.fimReal || "") > m ? x.fimReal : m, "");
+      if (confirm("Todas as etapas estão concluídas. Marcar a obra como concluída?")) { atual.fim = fim; document.querySelector('[data-o="fim"]').value = fim; fStatus.value = "concluida"; }
+    }
+    atualizar();
+  });
+
+  desenharMatObra();
+  const ds = [...atual.diario].sort((x, y) => y.data.localeCompare(x.data));
+  diario.innerHTML = ds.length ? ds.map(d => `<div class="diario-item"><div style="display:flex;justify-content:space-between"><b class="sub">${dataBR(d.data)}</b><button class="lnk" data-dd="${d.id}">✕</button></div>${esc(d.texto)}</div>`).join("")
+    : `<div class="sub">Nenhum registro. Anote o que acontece na obra: serviços feitos, entregas, chuva, problemas, visitas.</div>`;
+  diario.querySelectorAll("[data-dd]").forEach(b => b.onclick = () => { atual.diario = atual.diario.filter(d => d.id !== b.dataset.dd); atualizar(); });
+}
+/* 📦 Materiais da obra (dentro da ficha) */
+let mEtapaSel = null;
+function desenharMatObra() {
+  if (!atual.etapas.some(e => e.id === mEtapaSel)) mEtapaSel = (atual.etapas.find(e => e.status === "andamento") || atual.etapas.find(e => e.status !== "concluida") || atual.etapas[0])?.id;
+  mEtapa.innerHTML = atual.etapas.map(e => {
+    const n = materiaisDe(atual, e), f = n.filter(m => !m.ok).length;
+    return `<option value="${e.id}">${e.status === "andamento" ? "🚧 " : e.status === "concluida" ? "✔ " : ""}${esc(e.nome)} (${f ? `faltam ${f}` : "ok"})</option>`;
+  }).join("");
+  mEtapa.value = mEtapaSel || "";
+  const e = atual.etapas.find(x => x.id === mEtapaSel);
+  if (!e) { mLista.innerHTML = `<div class="sub">Cadastre etapas no 📐 Orçamento.</div>`; return; }
+  const ms = materiaisDe(atual, e), ROT = { padrao: "padrão", orc: "orçamento", obra: "só desta obra" };
+  mResumo.innerHTML = `${ms.filter(m => m.ok).length}/${ms.length} na obra${ms.some(m => m.crit && !m.ok) ? ` · <span class="vermelho">${ms.filter(m => m.crit && !m.ok).length} crítico(s) faltando</span>` : ""}`;
+  mLista.innerHTML = ms.length ? ms.map(m => `<div class="mat-linha ${m.ok ? "ok" : ""}">
+      <input type="checkbox" data-ok="${esc(m.nome)}" ${m.ok ? "checked" : ""} title="Já tem na obra">
+      <span class="n">${esc(m.nome)}${m.crit ? ` <span class="crit" style="color:var(--perigo);font-size:11px;font-weight:600">crítico</span>` : ""}${m.ajustada && m.sug ? ` <span class="sub" title="Quantidade sugerida pela lista padrão">· sugerido ${esc(m.sug)}</span>` : ""}</span>
+      ${m.origem === "orc" ? `<span class="num sub" title="Quantidade do orçamento">${m.qtd != null ? num(+m.qtd) : ""}</span><span class="sub">${esc(m.un || "")}</span>`
+        : `<input type="number" step="any" class="w-pct" style="width:74px;padding:3px 5px" data-q="${esc(m.nome)}" value="${m.qtd ?? ""}" placeholder="qtd" title="Quantidade nesta obra">
+           <input style="padding:3px 5px" data-u="${esc(m.nome)}" value="${esc(m.un || "")}" placeholder="un" list="unidades" title="Unidade">`}
+      <span class="origem o-${m.origem}">${ROT[m.origem]}</span>
+      ${m.origem === "obra" ? `<button class="lnk azul" data-crit="${esc(m.nome)}" title="Marcar/desmarcar crítico" style="font-size:12px">${m.crit ? "★" : "☆"}</button>` : "<span></span>"}
+      ${m.origem === "orc" ? `<span class="sub" title="Remova no 📐 Orçamento">—</span>` : `<button class="lnk" data-rm="${esc(m.nome)}|${m.origem}" title="${m.origem === "padrao" ? "Esconder nesta obra" : "Remover"}">✕</button>`}
+    </div>`).join("") : `<div class="sub">Nenhum material nesta etapa. Inclua abaixo.</div>`;
+  const ocultos = e.matOcultos || [];
+  mOcultos.innerHTML = ocultos.length ? `Escondidos nesta obra: ${ocultos.map(n => `<a href="#" data-show="${esc(n)}" style="color:var(--primaria)">${esc(n)} ↺</a>`).join(" · ")}` : "";
+  mLista.querySelectorAll("[data-ok]").forEach(c => c.onchange = () => {
+    atual.materiais ||= {}; atual.materiais[e.id] ||= {};
+    if (c.checked) atual.materiais[e.id][c.dataset.ok] = true; else delete atual.materiais[e.id][c.dataset.ok];
+    desenharMatObra();
+  });
+  const gravarQtd = nome => {
+    const q = mLista.querySelector(`[data-q="${CSS.escape(nome)}"]`), u = mLista.querySelector(`[data-u="${CSS.escape(nome)}"]`);
+    const pad = bibliotecaDe(e.nome).find(x => x.nome === nome);
+    const qtd = q.value === "" ? null : parseFloat(q.value), un = u.value.trim();
+    // igual ao sugerido: não guarda ajuste
+    if (pad && qtd === (pad.qtd ?? null) && un === (pad.un || "")) { if (e.matQtd) delete e.matQtd[nome]; }
+    else setQtdObra(e, nome, qtd, un);
+    desenharMatObra();
+  };
+  mLista.querySelectorAll("[data-q],[data-u]").forEach(i => i.onchange = () => gravarQtd(i.dataset.q || i.dataset.u));
+  mLista.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const [n, o] = b.dataset.rm.split("|"); removerMaterialObra(atual, e, n, o); desenharMatObra(); });
+  mLista.querySelectorAll("[data-crit]").forEach(b => b.onclick = () => { const m = e.matExtra.find(x => x.nome === b.dataset.crit); m.crit = !m.crit; desenharMatObra(); });
+  mOcultos.querySelectorAll("[data-show]").forEach(a => a.onclick = ev => { ev.preventDefault(); e.matOcultos = ocultos.filter(n => n !== a.dataset.show); desenharMatObra(); });
+}
+mEtapa.onchange = () => { mEtapaSel = mEtapa.value; desenharMatObra(); };
+mAdd.onclick = () => {
+  const e = atual.etapas.find(x => x.id === mEtapaSel); if (!e) return;
+  if (addMaterialObra(atual, e, mNovo.value, mCrit.checked, mQtd.value === "" ? null : parseFloat(mQtd.value), mUn.value.trim())) {
+    mNovo.value = mQtd.value = mUn.value = ""; mCrit.checked = false; mNovo.focus(); desenharMatObra();
+  }
+};
+mNovo.onkeydown = mQtd.onkeydown = mUn.onkeydown = ev => { if (ev.key === "Enter") mAdd.click(); };
+
+btnAddDiario.onclick = () => {
+  if (!dTexto.value.trim()) return;
+  atual.diario.push({ id: uid(), data: dData.value || hoje(), texto: dTexto.value.trim() }); dTexto.value = ""; atualizar();
+};
+dTexto.onkeydown = e => { if (e.key === "Enter") btnAddDiario.click(); };
+
+/* ---------------- CUSTOS ---------------- */
+function desenharCustos(a) {
+  const total = atual.gastos.reduce((s, g) => s + g.valor, 0);
+  const vencidas = atual.gastos.filter(g => !g.pago && g.venc && g.venc < hoje());
+  cuKpis.innerHTML = `
+    <div><span class="sub">Gasto na obra</span><b>${brl(a.gastoObra)}</b><span class="sub">${pct(a.financeiro)} do orçamento · avanço ${pct(a.fisico)}</span></div>
+    <div><span class="sub">Falta gastar (orçado)</span><b>${brl(a.faltaObra)}</b><span class="sub">${a.estouro ? `<span class="vermelho">estouro ${brl(a.estouro)}</span> · contingência ${brl(a.contingencia)}` : `contingência ${brl(a.contingencia)} livre`}</span></div>
+    <div><span class="sub">A pagar</span><b class="${a.aPagar ? "amarelo" : ""}">${brl(a.aPagar)}</b><span class="sub ${vencidas.length ? "vermelho" : ""}">${vencidas.length ? `${vencidas.length} vencida(s)` : "nenhuma vencida"}</span></div>
+    <div><span class="sub">Custo total projetado</span><b>${brl(a.custoProj)}</b><span class="sub">${a.via.custo ? `viabilidade previa ${brl(a.via.custo)}` : ""}</span></div>`;
+
+  // Orçado x realizado por etapa
+  const maxE = Math.max(...a.etapas.map(e => Math.max(e.orc, e.gasto)), 1);
+  cuEtapas.innerHTML = a.etapas.map(e => `<div class="l" title="Orçado ${brl2(e.orc)} · Gasto ${brl2(e.gasto)} · ${e.pronto || 0}% pronto">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</span>
+      <div class="t"><div style="width:${e.orc / maxE * 100}%;background:color-mix(in srgb, var(--texto-2) 30%, transparent);position:absolute;inset:0 auto 0 0"></div>
+        <div style="width:${e.gasto / maxE * 100}%;background:${e.saldo < 0 ? "var(--perigo)" : "var(--primaria)"};position:absolute;inset:0 auto 0 0;opacity:.9"></div></div>
+      <span class="num ${e.saldo < 0 ? "vermelho" : ""}">${brl(e.gasto)} / ${brl(e.orc)}</span></div>`).join("")
+    + `<div class="legenda"><span><i style="background:color-mix(in srgb, var(--texto-2) 30%, transparent)"></i>Orçado</span><span><i style="background:var(--primaria)"></i>Gasto</span><span><i style="background:var(--perigo)"></i>Estourou</span></div>`;
+
+  // Por categoria
+  const porCat = Object.keys(CATS).map(k => [k, atual.gastos.filter(g => g.cat === k).reduce((s, g) => s + g.valor, 0)]).filter(([, v]) => v).sort((x, y) => y[1] - x[1]);
+  cuCats.innerHTML = porCat.length ? porCat.map(([k, v]) => `<div class="l"><span>${CATS[k]}</span><div class="t"><div style="width:${v / porCat[0][1] * 100}%;background:${CAT_COR[k]}"></div></div><span class="num">${brl(v)} <span class="sub">${pct(v / total, 0)}</span></span></div>`).join("")
+    : `<div class="sub">Sem gastos lançados.</div>`;
+
+  // Por mês
+  const porMes = {}; atual.gastos.forEach(g => { const m = (g.pago ? g.data : (g.venc || g.data)).slice(0, 7); porMes[m] = (porMes[m] || 0) + g.valor; });
+  const ms = Object.keys(porMes).sort(), maxM = Math.max(...Object.values(porMes), 1);
+  cuMes.innerHTML = ms.length ? `<div class="colunas">${ms.map(m => `<div title="${m.slice(5)}/${m.slice(2, 4)}: ${brl2(porMes[m])}" style="height:${porMes[m] / maxM * 100}%;${m > hoje().slice(0, 7) ? "opacity:.45" : ""}"></div>`).join("")}</div>
+      <div style="display:flex;gap:4px;font-size:10px;color:var(--texto-2);margin-top:4px">${ms.map(m => `<span style="flex:1;text-align:center">${m.slice(5)}/${m.slice(2, 4)}</span>`).join("")}</div>`
+    : `<div class="sub">Sem gastos lançados.</div>`;
+
+  // Formulário e lista
+  const valEt = gEtapa.value;
+  gEtapa.innerHTML = `<option value="">— fora da obra —</option>` + atual.etapas.map(e => `<option value="${e.id}">${esc(e.nome)}</option>`).join("");
+  gEtapa.value = atual.etapas.some(e => e.id === valEt) ? valEt : (atual.etapas.find(e => e.status === "andamento")?.id || atual.etapas[0]?.id || "");
+  const nomeEtapa = id => atual.etapas.find(e => e.id === id)?.nome || "—";
+  const usadas = [...new Set(atual.gastos.map(g => g.etapa))];
+  filtroGastos.innerHTML = [["todas", "Todos"], ["apagar", "A pagar"], ...Object.keys(CATS).filter(k => atual.gastos.some(g => g.cat === k)).map(k => ["c:" + k, CATS[k]]), ...usadas.map(id => ["e:" + id, nomeEtapa(id)])]
+    .map(([k, n]) => `<button class="chip ${filtroG === k ? "ativo" : ""}" data-f="${k}">${esc(n)}</button>`).join("");
+  filtroGastos.querySelectorAll(".chip").forEach(b => b.onclick = () => { filtroG = b.dataset.f; atualizar(); });
+  const gs = atual.gastos.filter(g => filtroG === "todas" || (filtroG === "apagar" ? !g.pago : filtroG.startsWith("c:") ? g.cat === filtroG.slice(2) : g.etapa === filtroG.slice(2)))
+    .sort((x, y) => (y.data || "").localeCompare(x.data || ""));
+  const h = hoje();
+  tGastos.innerHTML = gs.length ? gs.map(g => `<tr>
+      <td>${dataBR(g.data)}</td><td class="sub">${esc(nomeEtapa(g.etapa))}</td>
+      <td><span class="badge" style="color:${CAT_COR[g.cat]}">${CATS[g.cat]}</span></td>
+      <td>${esc(g.desc)}</td><td class="sub">${esc(g.forn)}</td><td class="num">${brl2(g.valor)}</td>
+      <td>${g.pago ? `<label class="sub"><input type="checkbox" data-pg="${g.id}" checked style="width:auto"> pago</label>`
+        : `<label class="${g.venc && g.venc < h ? "vermelho" : "amarelo"}" style="font-size:12px"><input type="checkbox" data-pg="${g.id}" style="width:auto"> vence ${dataBR(g.venc)}</label>`}</td>
+      <td><button class="lnk" data-dg="${g.id}">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="8" class="sub" style="text-align:center;padding:16px">Nenhum gasto lançado.</td></tr>`;
+  const tot = gs.reduce((s, g) => s + g.valor, 0);
+  fGastos.innerHTML = `<tr><td colspan="5">Total (${gs.length})</td><td class="num">${brl2(tot)}</td><td colspan="2"></td></tr>`;
+  tGastos.querySelectorAll("[data-pg]").forEach(c => c.onchange = () => { const g = atual.gastos.find(x => x.id === c.dataset.pg); g.pago = c.checked; if (c.checked && g.venc) g.data = g.venc > h ? h : g.venc; atualizar(); });
+  tGastos.querySelectorAll("[data-dg]").forEach(b => b.onclick = () => { if (confirm("Excluir este gasto?")) { atual.gastos = atual.gastos.filter(g => g.id !== b.dataset.dg); atualizar(); } });
+  fornecedores.innerHTML = [...new Set(obras.flatMap(o => o.gastos.map(g => g.forn)).concat(atual.gastos.map(g => g.forn)).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join("");
+}
+gCat.onchange = () => { if (FORA_OBRA.includes(gCat.value)) gEtapa.value = ""; };
+btnAddGasto.onclick = () => {
+  const v = parseFloat(gValor.value);
+  if (!(v > 0) || !gDesc.value.trim()) return alert("Preencha descrição e valor.");
+  atual.gastos.push({ id: uid(), data: gData.value || hoje(), etapa: gEtapa.value, cat: gCat.value, desc: gDesc.value.trim(), forn: gForn.value.trim(), valor: v,
+    venc: gVenc.value || "", pago: !gVenc.value });
+  gDesc.value = ""; gValor.value = ""; gVenc.value = ""; gDesc.focus(); atualizar();
+};
+gValor.onkeydown = e => { if (e.key === "Enter") btnAddGasto.click(); };
+
+/* ---------------- PAINEL LATERAL ---------------- */
+function desenharPainel(a) {
+  const v = a.via, vd = VEREDITO[v.veredito];
+  const emObra = !["estudo", "descartada"].includes(atual.status);
+  const linha = (r, val, c = "") => `<div class="calc-linha"><span>${r}</span><span class="${c}">${val}</span></div>`;
+  calc.innerHTML = `
+    <div class="sub">${a.vendaReal ? "LUCRO REALIZADO" : emObra ? "LUCRO PROJETADO" : "LUCRO PREVISTO"}</div>
+    <div class="grande ${cls(emObra ? a.lucro : v.lucro)}">${brl(emObra ? a.lucro : v.lucro)}</div>
+    <div class="sub">${(emObra ? a.venda : v.venda) ? `margem ${pct(emObra ? a.margem : v.margem)} · retorno ${pct(emObra ? a.roi : v.roi)}` : "Informe o valor de venda"}</div>
+    ${vd ? `<div class="destaque v-${v.veredito}" style="border-color:currentColor"><b>${vd[0]} Viabilidade: ${vd[1]}</b><div class="sub">Margem prevista ${pct(v.margem)} (mín. ${num(v.margemMin)}%)</div></div>` : ""}
+    ${emObra ? `<div class="destaque"><h5>Andamento</h5>
+      <div class="prog" style="margin-top:0"><div class="rot"><span>Avanço físico</span><b>${pct(a.fisico)}</b></div><div class="trilho"><div class="f" style="width:${a.fisico * 100}%;background:var(--primaria)"></div>${a.previstoHoje != null ? `<div class="m" style="left:${a.previstoHoje * 100}%"></div>` : ""}</div></div>
+      <div class="prog"><div class="rot"><span>Orçamento usado</span><b>${pct(a.financeiro)}</b></div><div class="trilho"><div class="f" style="width:${Math.min(a.financeiro, 1) * 100}%;background:${a.financeiro > 1 ? "var(--perigo)" : "var(--sucesso)"}"></div></div></div>
+      ${a.atual.length ? `<div class="sub" style="margin-top:8px">🚧 ${esc(a.atual.join(", "))}</div>` : ""}
+      ${a.atraso != null ? linha("Entrega", a.atraso > 0 ? `${a.atraso} dia(s) atrasada` : `faltam ${-a.atraso} dia(s)`, a.atraso > 0 ? "vermelho" : "verde") : ""}
+    </div>` : ""}
+    <div class="destaque"><h5>${emObra ? "Previsto × projetado" : "Custos previstos"}</h5>
+      ${emObra ? `<div class="calc-linha sub"><span></span><span style="display:flex;gap:16px"><span>Previsto</span><span>Projetado</span></span></div>` : ""}
+      ${[["Terreno + ITBI", v.terreno, a.terrenoReal], ["Documentação", v.doc, a.docReal], ["Construção", v.obra, a.custoObraProj]].map(([r, p, j]) =>
+        emObra ? `<div class="calc-linha"><span>${r}</span><span style="display:flex;gap:16px"><span class="sub">${brl(p)}</span><span class="${j > p * 1.01 ? "vermelho" : ""}">${brl(j)}</span></span></div>` : linha(r, brl(p))).join("")}
+      ${emObra ? `<div class="calc-linha total"><span>Total</span><span style="display:flex;gap:16px"><span class="sub">${brl(v.custo)}</span><span>${brl(a.custoProj)}</span></span></div>`
+        : `<div class="calc-linha total"><span>Total</span><span>${brl(v.custo)}</span></div>`}
+      ${atual.area ? linha("Construção por m²", brl2((emObra ? a.custoObraProj : v.obra) / atual.area), "sub") : ""}
+    </div>
+    ${emObra ? `<div class="destaque"><h5>Caixa</h5>
+      ${linha("Já aplicado", brl(a.aplicado))}
+      ${linha("Falta gastar na obra", brl(a.faltaObra))}
+      ${linha("A pagar", brl(a.aPagar), a.aPagar ? "amarelo" : "")}
+      ${linha("Contingência restante", brl(a.contingencia - a.estouro), a.contingencia - a.estouro < 0 ? "vermelho" : "")}
+    </div>` : ""}
+    <div class="destaque"><h5>Venda</h5>
+      ${linha(a.vendaReal ? "Vendida por" : "Prevista", brl(emObra ? a.venda : v.venda))}
+      ${linha("Venda mínima (margem)", brl(v.vendaMin), "sub")}
+      ${atual.area && (emObra ? a.venda : v.venda) ? linha("Por m²", brl2((emObra ? a.venda : v.venda) / atual.area), "sub") : ""}
+    </div>`;
+}
+
+/* ---------------- SALVAR / EXCLUIR ---------------- */
+function fechar() { dlg.close(); }
+btnFechar.onclick = () => { if (confirm("Fechar sem salvar as alterações?")) fechar(); };
+dlg.addEventListener("cancel", e => { if (!confirm("Fechar sem salvar as alterações?")) e.preventDefault(); });
+btnSalvar.onclick = () => {
+  lerCampos();
+  if (!atual.nome) return alert("Dê um nome para a obra.");
+  const i = obras.findIndex(o => o.id === atual.id);
+  if (i >= 0) obras[i] = atual; else obras.push(atual);
+  salvar(); fechar(); render();
+};
+btnExcluir.onclick = () => {
+  if (!confirm(`Excluir "${atual.nome}" com orçamento, cronograma e gastos?`)) return;
+  obras = obras.filter(o => o.id !== atual.id); salvar(); fechar(); render();
+};
+btnDuplicar.onclick = () => {
+  lerCampos();
+  const i = obras.findIndex(o => o.id === atual.id);
+  if (i >= 0) { obras[i] = structuredClone(atual); salvar(); render(); }   // salva a original antes de duplicar
+  const c = structuredClone(atual);
+  Object.assign(c, { id: uid(), nome: atual.nome + " (cópia)", status: "estudo", gastos: [], diario: [], materiais: {}, inicio: "", previsao: "", fim: "", vendido: null, dataVenda: "", comprador: "" });
+  c.etapas.forEach(e => Object.assign(e, { id: uid(), pronto: 0, status: "nao", iniPrev: "", fimPrev: "", iniReal: "", fimReal: "" }, { itens: e.itens.map(i => ({ ...i, id: uid() })) }));
+  fechar(); abrir(null, c);
+};
+btnNova.onclick = () => abrir(null);
+
+/* ---------------- PARÂMETROS ---------------- */
+btnCfg.onclick = () => {
+  cfgCampos.innerHTML = Object.entries(CFG_ROTULOS).map(([k, r]) => `<label>${r}<input type="number" step="any" data-c="${k}" value="${cfg[k]}"></label>`).join("");
+  dlgCfg.showModal();
+};
+cSalvar.onclick = () => {
+  cfgCampos.querySelectorAll("[data-c]").forEach(i => cfg[i.dataset.c] = parseFloat(i.value) || 0);
+  salvarCfg(); dlgCfg.close(); render();
+};
+
+render();
+</script>
+</body>
+</html>

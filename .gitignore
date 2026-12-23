@@ -1,0 +1,13 @@
+# Dados pessoais: ficam só no seu computador / no Supabase
+LEILÃO DE IMÓVEL.xlsx
+modulos/dados/
+TREINO/
+~$*
+*.xlsx
+*.docx
+
+# Natal: config local, versão antiga e SQL com nomes da família
+Natal/.mcp.json
+Natal/index.html
+Natal/lista.png
+Natal/supabase_schema.sql
